@@ -29,10 +29,7 @@ impl App<'static> {
                 init_error: None,
             },
 
-            Task::perform(
-                init_db(),
-                |pool| AppMessage::PoolLoaded(pool),
-            ),
+            Task::perform(init_db(), AppMessage::PoolLoaded),
         )
     }
 
@@ -47,7 +44,8 @@ impl App<'static> {
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Dashboard => match &self.dashboard {
-                Some(dashboard) => dashboard.view(self.title, &self.theme, &self.text_size).map(|m| AppMessage::DashboardMessage(m)),
+                Some(dashboard) => dashboard.view(self.title, &self.theme, &self.text_size)
+                    .map(AppMessage::DashboardMessage),
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Settings => match &self.settings {

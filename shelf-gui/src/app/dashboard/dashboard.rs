@@ -7,19 +7,20 @@ use sqlx::types::chrono::NaiveDateTime;
 use super::{Dashboard, GroupInfo, Dialog, ItemInfo, ItemType, ItemFilter, DashboardMessage};
 use crate::app::dashboard::item_editor::ItemEditor;
 use crate::app::dashboard::search_result::SearchResult;
+use super::terminal_panel::TerminalPanel;
 use crate::components::status_bar::{StatusMessage, StatusType, status_bar_view};
 use crate::data::settings::{AppScreen, AppTheme, TextSize};
 use crate::services::item::{ItemRow, create_item, delete_item, load_items_for_group, update_item, update_item_favourite, update_item_used};
 use crate::services::group::{GroupRow, create_group, delete_group, load_groups, update_group};
 use crate::services::search::{SearchRow, search_items};
-use crate::services::runner::run;
-use crate::data::settings::get_settings;
 use crate::utils::formatting::clamp_name;
 use crate::utils::logger::log_error;
 
 
 impl Dashboard {
     pub fn new(pool: Arc<SqlitePool>) -> (Self, Task<DashboardMessage>) {
+        let (terminal_panel, terminal_panel_task) = TerminalPanel::new();
+
         (
             Self {
                 group_list: Vec::new(),
@@ -36,10 +37,14 @@ impl Dashboard {
                 sidebar_open: true,
                 group_description_open: false,
                 status_message: StatusMessage::default(),
+                terminal_panel: terminal_panel,
                 pool: pool,
             },
 
-            Task::done(DashboardMessage::LoadDashboard),
+            Task::batch([
+                Task::done(DashboardMessage::LoadDashboard),
+                terminal_panel_task.map(DashboardMessage::Terminal),
+            ]),
         )
     }
 
@@ -57,12 +62,15 @@ impl Dashboard {
                         self.sidebar_view(text_size),
 
                         // Group
-                        self.group_view(text_size),
+                        self.group_view(text_size, self.terminal_panel.can_run()),
                     ],
 
                     // Search result
                     self.search_result_view(text_size),
                 ],
+
+                // Terminal
+                self.terminal_panel.view(text_size).map(DashboardMessage::Terminal),
 
                 // Status bar
                 status_bar_view(
@@ -284,21 +292,21 @@ impl Dashboard {
                 Task::none()
             },
             DashboardMessage::RunItem(id) => {
-                let Some(item) = self.find_item(id) else {
-                    return Task::none();
+                let Some(item) = self.item_list.iter().find(|item| item.id == id) else {
+                    return Task::done(DashboardMessage::RunItemDone(id, Err("Saved command is no longer available".into())));
                 };
-                let content = item.content.clone();
-                let settings = match get_settings() {
-                    Ok(settings) => settings,
-                    Err(e) => return Task::done(DashboardMessage::SetStatusMessage(
-                        StatusMessage::new(Some(format!("Could not read settings: {e}")), StatusType::Error)
-                    )),
-                };
-                Task::perform(async move { run(&content, &settings) }, move |result| DashboardMessage::RunItemDone(id, result))
+                match self.terminal_panel.execute(item.content.clone(), id) {
+                    Ok(()) => Task::none(), // Usage is recorded only after ExecutionAccepted.
+                    Err(error) => Task::done(DashboardMessage::RunItemDone(id, Err(error))),
+                }
+            },
+            DashboardMessage::Terminal(message) => match self.terminal_panel.update(message) {
+                Some(message) => Task::done(message),
+                None => Task::none(),
             },
             DashboardMessage::RunItemDone(id, result) => match result {
                 Ok(()) => {
-                    self.status_message = StatusMessage::new(Some("Opened terminal".into()), StatusType::Success);
+                    self.status_message = StatusMessage::new(Some("Command accepted by terminal".into()), StatusType::Success);
                     Task::done(DashboardMessage::SetItemUsed(id))
                 },
                 Err(e) => Task::done(DashboardMessage::SetStatusMessage(

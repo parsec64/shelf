@@ -1,0 +1,10 @@
+Change RunCommand(String) to RunItem(i32). x
+Implement runner.rs with GNOME Terminal first.
+Move settings to App state
+Load settings during app startup.
+Add tests for item validation, filters, groups, and search.
+Add process/error status reporting.
+Add the remaining terminal adapters.
+Implement ReuseSession through a separate shelf-run helper.
+Fix search-result navigation and item highlighting.
+Add export/import before the database format becomes difficult to evolve.

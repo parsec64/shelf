@@ -4,6 +4,7 @@ mod sidebar;
 mod group;
 mod item_editor;
 mod search_result;
+mod terminal_panel;
 
 use std::sync::Arc;
 use iced::widget::text_editor::Action;
@@ -11,13 +12,14 @@ use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use item_editor::{ItemEditor, Dialog};
+use terminal_panel::TerminalPanel;
 use crate::app::dashboard::search_result::SearchResult;
 use crate::components::status_bar::StatusMessage;
 use crate::data::settings::AppScreen;
 use crate::services::{group::GroupRow, item::ItemRow, search::SearchRow};
 
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Dashboard {
     pub group_list: Vec<GroupInfo>,
     pub group_selected: GroupInfo,
@@ -32,6 +34,8 @@ pub struct Dashboard {
     pub group_description_open: bool,
 
     pub status_message: StatusMessage,
+
+    pub terminal_panel: TerminalPanel,
 
     pub pool: Arc<SqlitePool>
 }
@@ -78,6 +82,7 @@ pub enum ItemType {
 
 #[derive(Debug, Clone)]
 pub enum DashboardMessage {
+    Terminal(terminal_panel::Message),
     LoadDashboard,
     SetGroupList(Result<Vec<GroupRow>, String>),
     SetGroupSelected(GroupInfo),

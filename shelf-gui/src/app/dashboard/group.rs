@@ -11,7 +11,7 @@ use crate::utils::font_size::font_size;
 
 
 impl Dashboard {
-    pub fn group_view(&self, text_size: &TextSize) -> Element<'_, DashboardMessage> {
+    pub fn group_view(&self, text_size: &TextSize, can_run: bool) -> Element<'_, DashboardMessage> {
         container(
             column![
                 // Fancy group name
@@ -188,7 +188,7 @@ impl Dashboard {
                             // Text
                             container(match self.group_selected.description.as_ref() {
                                 "" => text("No description")
-                                    .size(font_size(16.0, text_size))
+                                    .size(font_size(15.0, text_size))
                                     .font(Font {
                                         family: Family::Monospace,
                                         style: Style::Italic, // ISSUE: Italic not working
@@ -201,7 +201,7 @@ impl Dashboard {
                                     true => text(description),
                                     false => text(clamp_name(description, 120)),
                                 }
-                                .size(font_size(16.0, text_size))
+                                .size(font_size(15.0, text_size))
                                 .style(|theme: &Theme| text::Style {
                                     color: Some(theme.palette().primary),
                                 }),
@@ -241,7 +241,7 @@ impl Dashboard {
                             .fold(
                                 Column::new()
                                     .spacing(10),
-                                |column, item| column.push(Self::item_card_view(item, text_size)),
+                                |column, item| column.push(Self::item_card_view(item, text_size, can_run)),
                             )
                     )
                 )
@@ -262,7 +262,7 @@ impl Dashboard {
         .into()
     }
 
-    fn item_card_view<'a>(item: &'a ItemInfo, text_size: &TextSize) -> Element<'a, DashboardMessage> {
+    fn item_card_view<'a>(item: &'a ItemInfo, text_size: &TextSize, can_run: bool) -> Element<'a, DashboardMessage> {
         let (id, name, content, description, is_favourite, tags, highlighted, hovered, copied, _description_collapsed) = (
             item.id,
             match &item.name {
@@ -387,9 +387,9 @@ impl Dashboard {
                     column![
                         // Run
                         button(fill::play().size(font_size(16.0, text_size)))
-                            .on_press(DashboardMessage::RunItem(id))
-                            .style(|theme, _| button::Style {
-                                text_color: theme.palette().success,
+                            .on_press_maybe(can_run.then_some(DashboardMessage::RunItem(id)))
+                            .style(move |theme, _| button::Style {
+                                text_color: if can_run { theme.palette().success } else { theme.palette().primary.scale_alpha(0.4) },
                                 ..Default::default()
                             }),
 

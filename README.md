@@ -29,7 +29,7 @@ A local shelf for the commands you keep reaching for
 | **Recent & Favourites** | Jump back to what you actually use                                                 |
 | **Search**              | Match on command body, script name, and tags                                       |
 | **Copy**                | One click to clipboard                                                             |
-| **Run**                 | Open a new terminal window and execute from the UI                                 |
+| **Run**                 | Execute saved commands in the selected managed terminal                                 |
 | **Settings**            | Theme, text size, preferred shell / terminal, run behaviour                        |
 
 Built with **Rust**
@@ -69,6 +69,20 @@ Data and config:
 
 ---
 
+## Terminal integration prototype
+
+Start `cargo run -p shelf-session`, then run
+`cargo run -p shelf-cli -- --name Development` in another terminal.
+Select that client in the dashboard terminal panel, then Run a saved command.
+The green circle indicates Idle; the red pause icon terminates the running
+command. Output stays in its terminal window. Direct CLI commands also work.
+
+See [architecture, security, setup, tests, and limitations](docs/terminal-integration.md).
+Each execution uses a fresh Bash process; directory and environment changes do
+not persist. Disconnected sessions disappear automatically.
+
+---
+
 ## Configuration
 
 Settings are stored in `~/.shelf/settings.json`:
@@ -85,7 +99,7 @@ Settings are stored in `~/.shelf/settings.json`:
 }
 ```
 
-Theme and text size apply in the UI. Run uses the selected terminal and Bash, showing a shell-style prompt before executing the saved text. New window is supported; Reuse session is planned. Keep open waits for Enter after the command exits.
+Theme and text size apply in the UI. Saved-card Run uses the managed terminal selected on the dashboard. Legacy terminal, run-mode, and keep-open settings do not affect managed execution.
 
 ---
 
@@ -97,13 +111,13 @@ Theme and text size apply in the UI. Run uses the selected terminal and Bash, sh
 - [x] Groups, tags, favourites, recent
 - [x] Search and clipboard
 - [x] Settings and theming
-- [x] Run commands and scripts in a new terminal window
+- [x] Run saved commands and scripts in a selected managed terminal
 
 ### Toward 1.0
 
-- [ ] Stable one-job-at-a-time terminal session (busy / idle)
-- [ ] Reuse the same terminal window for successive runs
-- [ ] Session helper (`shelf-run`) for reusable terminal sessions
+- [x] Prototype one-job-at-a-time terminal session (busy / idle)
+- [x] Reuse the same terminal window for successive runs
+- [x] Session manager (`shelf-session`) and PTY client (`shelf-cli`)
 - [ ] Search result → jump to group and highlight item
 - [ ] Empty states, clearer errors in the status bar
 - [ ] Packaging (distro-friendly binary or Flatpak later)
