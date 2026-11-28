@@ -7,7 +7,7 @@ mod terminal;
 use anyhow::ensure;
 use execution::Execution;
 use network::Network;
-use prompt::prompt;
+use prompt::{backspace, prompt, prompt_prefix};
 use shelf_session::{ClientId, ClientMessage, Outcome, Role, ServerMessage};
 use std::{
     env,
@@ -43,6 +43,7 @@ fn main() -> anyhow::Result<()> {
     );
     let id = ClientId::new();
     let cwd = env::current_dir()?;
+    let prefix = prompt_prefix(&name, &cwd);
     let network = Network::start(Role::Terminal {
         id,
         name: name.clone(),
@@ -58,7 +59,7 @@ fn main() -> anyhow::Result<()> {
     let mut active: Option<Execution> = None;
     let mut line = Vec::new();
     let mut pending = false;
-    prompt(&name, &cwd, &line)?;
+    prompt(&prefix, &line)?;
     while !quit.load(Ordering::SeqCst) {
         if network.closed.load(Ordering::SeqCst) {
             anyhow::bail!("Session manager disconnected; active command terminated");
@@ -99,7 +100,7 @@ fn main() -> anyhow::Result<()> {
                                     error: Some(error),
                                 },
                             })?;
-                            prompt(&name, &cwd, &line)?;
+                            prompt(&prefix, &line)?;
                         }
                     }
                 }
@@ -114,7 +115,7 @@ fn main() -> anyhow::Result<()> {
                     pending = false;
                     eprint!("\r\nShelf: {message}\r\n");
                     if active.is_none() {
-                        prompt(&name, &cwd, &line)?;
+                        prompt(&prefix, &line)?;
                     }
                 }
                 _ => (),
@@ -155,7 +156,7 @@ fn main() -> anyhow::Result<()> {
                         error,
                     },
                 })?;
-                prompt(&name, &cwd, &line)?;
+                prompt(&prefix, &line)?;
             }
         }
         let mut poll = libc::pollfd {
@@ -190,19 +191,14 @@ fn main() -> anyhow::Result<()> {
                         3 => {
                             line.clear();
                             print!("^C\r\n");
-                            prompt(&name, &cwd, &line)?;
+                            prompt(&prefix, &line)?;
                         }
                         4 if line.is_empty() => {
                             quit.store(true, Ordering::SeqCst);
                             break;
                         }
                         8 | 127 => {
-                            if line.pop().is_some() {
-                                while !line.is_empty() && std::str::from_utf8(&line).is_err() {
-                                    line.pop();
-                                }
-                                print!("\x08 \x08");
-                            }
+                                backspace(&mut io::stdout().lock(), &prefix, &mut line, terminal::terminal_size())?;
                         }
                         b'\r' | b'\n' => {
                             print!("\r\n");
@@ -217,7 +213,7 @@ fn main() -> anyhow::Result<()> {
                             if command.trim() == "clear" {
                                 // Erase the screen and scrollback, then home the cursor.
                                 print!("\x1b[2J\x1b[3J\x1b[H");
-                                prompt(&name, &cwd, &line)?;
+                                prompt(&prefix, &line)?;
                                 break;
                             }
                             if !command.trim().is_empty() {
@@ -227,7 +223,7 @@ fn main() -> anyhow::Result<()> {
                                 })?;
                                 pending = true;
                             } else {
-                                prompt(&name, &cwd, &line)?;
+                                prompt(&prefix, &line)?;
                             }
                             break;
                         }
