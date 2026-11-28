@@ -15,6 +15,8 @@ A local shelf for the commands you keep reaching for
 
 > Currently Linux only
 
+> Built with **Rust**
+
 ![Dashboard](screenshots/dashboard.png)
 ![Form](screenshots/form.png)
 
@@ -29,10 +31,8 @@ A local shelf for the commands you keep reaching for
 | **Recent & Favourites** | Jump back to what you actually use                                                 |
 | **Search**              | Match on command body, script name, and tags                                       |
 | **Copy**                | One click to clipboard                                                             |
-| **Run**                 | Execute saved commands in the selected managed terminal                                 |
+| **Run**                 | Execute saved commands in the selected managed terminal                            |
 | **Settings**            | Theme, default screen, text size, preferred shell / terminal                       |
-
-Built with **Rust**
 
 ---
 
@@ -42,7 +42,7 @@ Built with **Rust**
 git clone https://github.com/alien5516788/shelf.git shelf
 cd shelf
 cargo build --workspace
-cargo run -p shelf-gui
+cargo run shelf
 ```
 
 Requirements:
@@ -120,6 +120,7 @@ Theme and text size apply in the UI. Saved-card Run uses the managed terminal se
 - [x] Prototype one-job-at-a-time terminal session (busy / idle)
 - [x] Reuse the same terminal window for successive runs
 - [x] Session manager (`shelf-session`) and PTY client (`shelf-cli`)
+- [ ] Updater for easier migrations and upgrades
 - [ ] Search result → jump to group and highlight item
 - [ ] Empty states, clearer errors in the status bar
 - [ ] Packaging (distro-friendly binary or Flatpak later)
