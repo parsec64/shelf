@@ -33,7 +33,7 @@ pub struct App<'a: 'static> {
 
 #[derive(Debug)]
 pub enum AppMessage {
-    PoolLoaded(Result<Arc<Pool<Sqlite>>, String>),
+    PoolLoaded(Result<Pool<Sqlite>, String>),
     LoadApp(Arc<Pool<Sqlite>>),
 
     HomeMessage(HomeMessage),

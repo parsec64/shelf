@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::Arc;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 
@@ -10,7 +9,7 @@ use crate::utils::logger::{log_debug, log_info};
 
 // Creates the pool, runs migrations and seeds the default groups
 // Returns an Arc so it can be shared cheaply
-pub async fn init_db() -> Result<Arc<SqlitePool>, String> {
+pub async fn init_db() -> Result<SqlitePool, String> {
     let db_path = database_path().map_err(|e| e.to_string())?;
 
     // Sqlite url
@@ -44,7 +43,7 @@ pub async fn init_db() -> Result<Arc<SqlitePool>, String> {
         .await
         .map_err(|e| format!("Failed to create default group: {e}"))?;
 
-    Ok(Arc::new(pool))
+    Ok(pool)
 }
 
 fn database_path() -> Result<PathBuf, String> {

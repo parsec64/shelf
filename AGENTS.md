@@ -48,13 +48,16 @@ Report unrelated bugs in the final response using ISSUE: Description. Do not mod
 
 Report incomplete features in the final response using TODO: Description. Do not modify unrelated source files to document them.
 
-## 7. Testing
+## 7. Testing and validation
 
-Run relevant tests after implementing changes.
+Before completing any implementation task, run:
 
-Prefer:
+- cargo fmt -p <modified-package>
+- cargo check --workspace --all-targets --locked
+- cargo clippy --workspace --all-targets --locked -- -D warnings
+- cargo test --workspace --locked
 
-```bash
-cargo check --workspace
-cargo test --workspace
-```
+Do not suppress compiler or Clippy warnings merely
+to make validation pass.
+
+Report unrelated failures without modifying unrelated code.

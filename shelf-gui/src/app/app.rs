@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use iced::theme::Palette;
 use iced::{Element, Task, Theme, color};
 
@@ -79,7 +81,7 @@ impl App<'static> {
             AppMessage::PoolLoaded(pool) => match pool {
                 Ok(pool) => {
                     log_debug("Database pool loaded successfully");
-                    Task::done(AppMessage::LoadApp(pool))
+                    Task::done(AppMessage::LoadApp(Arc::new(pool)))
                 }
                 Err(e) => {
                     log_error(&e);

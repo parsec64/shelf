@@ -44,7 +44,7 @@ A local shelf for the commands you keep reaching for
 git clone https://github.com/alien5516788/shelf.git shelf
 cd shelf
 cargo build --workspace
-cargo run shelf
+cargo run
 ```
 
 Requirements:
