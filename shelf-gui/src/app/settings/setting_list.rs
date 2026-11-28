@@ -1,13 +1,20 @@
-use iced::widget::{button, column, container, row, space, text, toggler};
+use iced::widget::{button, column, container, row, space, text};
 use iced::{Alignment, Border, Element, Length, Theme};
 
 use super::{Settings, SettingsMessage};
-use crate::data::settings::{AppScreen, AppTheme, RunMode, ShellKind, TerminalKind, TextSize};
+use crate::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
 use crate::utils::font_size::font_size;
 
 
 impl Settings {
-    pub fn setting_list_view(&self, text_size: &TextSize) -> Element<'_, SettingsMessage> {
+    pub fn setting_list_view(
+        &self,
+        theme: &AppTheme,
+        default_screen: &AppScreen,
+        text_size: &TextSize,
+        shell: &ShellKind,
+        terminal: &TerminalKind,
+    ) -> Element<'_, SettingsMessage> {
         container(
             column![
                 // Appearance
@@ -18,8 +25,8 @@ impl Settings {
                         Self::setting_row_view(
                             "Theme",
                             row![
-                                Self::choice_button_view("Light", self.setting_list.theme == AppTheme::Light, SettingsMessage::SetThemeSetting(AppTheme::Light), text_size),
-                                Self::choice_button_view("Dark", self.setting_list.theme == AppTheme::Dark, SettingsMessage::SetThemeSetting(AppTheme::Dark), text_size),
+                                Self::choice_button_view("Light", *theme == AppTheme::Light, SettingsMessage::SetThemeSetting(AppTheme::Light), text_size),
+                                Self::choice_button_view("Dark", *theme == AppTheme::Dark, SettingsMessage::SetThemeSetting(AppTheme::Dark), text_size),
                             ]
                             .spacing(8)
                             .into(),
@@ -29,9 +36,9 @@ impl Settings {
                         Self::setting_row_view(
                             "Default screen",
                             row![
-                                Self::choice_button_view("Home", self.setting_list.screen == AppScreen::Home, SettingsMessage::SetScreenSetting(AppScreen::Home), text_size),
-                                Self::choice_button_view("Dashboard", self.setting_list.screen == AppScreen::Dashboard, SettingsMessage::SetScreenSetting(AppScreen::Dashboard), text_size),
-                                Self::choice_button_view("Settings", self.setting_list.screen == AppScreen::Settings, SettingsMessage::SetScreenSetting(AppScreen::Settings), text_size),
+                                Self::choice_button_view("Home", *default_screen == AppScreen::Home, SettingsMessage::SetScreenSetting(AppScreen::Home), text_size),
+                                Self::choice_button_view("Dashboard", *default_screen == AppScreen::Dashboard, SettingsMessage::SetScreenSetting(AppScreen::Dashboard), text_size),
+                                Self::choice_button_view("Settings", *default_screen == AppScreen::Settings, SettingsMessage::SetScreenSetting(AppScreen::Settings), text_size),
                             ]
                             .spacing(8)
                             .into(),
@@ -41,9 +48,9 @@ impl Settings {
                         Self::setting_row_view(
                             "Text size",
                             row![
-                                Self::choice_button_view("Small", self.setting_list.text_size == TextSize::Small, SettingsMessage::SetTextSize(TextSize::Small), text_size),
-                                Self::choice_button_view("Normal", self.setting_list.text_size == TextSize::Normal, SettingsMessage::SetTextSize(TextSize::Normal), text_size),
-                                Self::choice_button_view("Large", self.setting_list.text_size == TextSize::Large, SettingsMessage::SetTextSize(TextSize::Large), text_size),
+                                Self::choice_button_view("Small", *text_size == TextSize::Small, SettingsMessage::SetTextSize(TextSize::Small), text_size),
+                                Self::choice_button_view("Normal", *text_size == TextSize::Normal, SettingsMessage::SetTextSize(TextSize::Normal), text_size),
+                                Self::choice_button_view("Large", *text_size == TextSize::Large, SettingsMessage::SetTextSize(TextSize::Large), text_size),
                             ]
                             .spacing(8)
                             .into(),
@@ -63,7 +70,7 @@ impl Settings {
                         Self::setting_row_view(
                             "Shell",
                             row![
-                                Self::choice_button_view("Bash", self.setting_list.shell == ShellKind::Bash, SettingsMessage::SetShell(ShellKind::Bash), text_size),
+                                Self::choice_button_view("Bash", *shell == ShellKind::Bash, SettingsMessage::SetShell(ShellKind::Bash), text_size),
                             ]
                             .spacing(8)
                             .into(),
@@ -73,34 +80,16 @@ impl Settings {
                         Self::setting_row_view(
                             "Terminal",
                             row![
-                                Self::choice_button_view("Gnome", self.setting_list.terminal == TerminalKind::Gnome, SettingsMessage::SetTerminal(TerminalKind::Gnome), text_size),
-                                Self::choice_button_view("Konsole", self.setting_list.terminal == TerminalKind::Konsole, SettingsMessage::SetTerminal(TerminalKind::Konsole), text_size),
-                                Self::choice_button_view("Kitty", self.setting_list.terminal == TerminalKind::Kitty, SettingsMessage::SetTerminal(TerminalKind::Kitty), text_size),
-                                Self::choice_button_view("Xterm", self.setting_list.terminal == TerminalKind::Xterm, SettingsMessage::SetTerminal(TerminalKind::Xterm), text_size),
+                                Self::choice_button_view("Gnome", *terminal == TerminalKind::Gnome, SettingsMessage::SetTerminal(TerminalKind::Gnome), text_size),
+                                // Self::choice_button_view("Konsole", *terminal == TerminalKind::Konsole, SettingsMessage::SetTerminal(TerminalKind::Konsole), text_size), // TODO: Enable these dynamically
+                                // Self::choice_button_view("Kitty", *terminal == TerminalKind::Kitty, SettingsMessage::SetTerminal(TerminalKind::Kitty), text_size),
+                                // Self::choice_button_view("Xterm", *terminal == TerminalKind::Xterm, SettingsMessage::SetTerminal(TerminalKind::Xterm), text_size),
                             ]
                             .spacing(8)
                             .into(),
                             text_size
                         ),
 
-                        Self::setting_row_view(
-                            "On Run",
-                            row![
-                                Self::choice_button_view("New window", self.setting_list.run_mode == RunMode::NewWindow, SettingsMessage::SetRunMode(RunMode::NewWindow), text_size),
-                                Self::choice_button_view("Reuse session", self.setting_list.run_mode == RunMode::ReuseSession, SettingsMessage::SetRunMode(RunMode::ReuseSession), text_size),
-                            ]
-                            .spacing(8)
-                            .into(),
-                            text_size
-                        ),
-
-                        Self::setting_row_view(
-                            "Keep open",
-                            toggler(self.setting_list.keep_open)
-                                .on_toggle(SettingsMessage::ToggleKeepOpen)
-                                .into(),
-                            text_size
-                        ),
                     ]
                     .spacing(12)
                     .into(),

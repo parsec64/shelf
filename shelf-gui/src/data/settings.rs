@@ -47,46 +47,22 @@ pub enum ShellKind {
 pub enum TerminalKind {
     #[default]
     Gnome,
-    Konsole,
-    Kitty,
-    Xterm,
+    // Konsole,
+    // Kitty,
+    // Xterm,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum RunMode {
-    #[default]
-    NewWindow,
-    ReuseSession,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SettingsInfo {
     pub theme: AppTheme,
     pub screen: AppScreen,
     pub text_size: TextSize,
     pub shell: ShellKind,
     pub terminal: TerminalKind,
-    pub run_mode: RunMode,
-    pub keep_open: bool,
-}
-
-impl Default for SettingsInfo {
-    fn default() -> Self {
-        Self {
-            theme: Default::default(),
-            screen: Default::default(),
-            text_size: Default::default(),
-            shell: Default::default(),
-            terminal: Default::default(),
-            run_mode: Default::default(),
-            keep_open: true,
-        }
-    }
 }
 
 // Load settings to cache
-pub fn load_settings() -> Result<(), String> {
+pub fn load_settings() -> Result<SettingsInfo, String> {
     // Path
     let path = settings_path()?;
     log_info(&format!("Settings path: {:?}", path));
@@ -117,10 +93,10 @@ pub fn load_settings() -> Result<(), String> {
     };
 
     // save cache
-    *cache().lock().map_err(|e| e.to_string())? = settings;
+    *cache().lock().map_err(|e| e.to_string())? = settings.clone();
     log_debug("Saved settings to cache");
 
-    Ok(())
+    Ok(settings)
 }
 
 
@@ -146,16 +122,33 @@ fn write_settings(settings: &SettingsInfo) -> Result<(), String> {
     Ok(())
 }
 
-// Get all settings
-pub fn get_settings() -> Result<SettingsInfo, String> {
-    Ok(cache().lock().map_err(|e| e.to_string())?.clone())
-}
-
-// Set a single setting with a closure
-pub fn set_settings(f: impl FnOnce(&mut SettingsInfo)) -> Result<(), String> {
+pub fn save_setting<T: Clone>(
+    current: &mut T,
+    value: T,
+    field: impl FnOnce(&mut SettingsInfo) -> &mut T,
+) -> Result<(), String> {
     let mut guard = cache().lock().map_err(|e| e.to_string())?;
-    f(&mut guard);
+    let mut settings = guard.clone();
+    *field(&mut settings) = value.clone();
 
     log_info("Saving settings");
-    write_settings(&guard)
+    write_settings(&settings)?;
+    *guard = settings;
+    *current = value;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_settings_preserve_preferences_and_drop_removed_fields_on_save() {
+        let json = r#"{"theme":"light","screen":"dashboard","text_size":"large","shell":"bash","terminal":"kitty","run_mode":"reuse_session","keep_open":false}"#;
+        let settings: SettingsInfo = serde_json::from_str(json).unwrap();
+        assert_eq!(serde_json::to_value(settings).unwrap(), serde_json::json!({
+            "theme": "light", "screen": "dashboard", "text_size": "large",
+            "shell": "bash", "terminal": "kitty"
+        }));
+    }
 }

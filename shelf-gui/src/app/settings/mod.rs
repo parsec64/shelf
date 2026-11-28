@@ -3,12 +3,11 @@ mod navigator;
 mod setting_list;
 
 use crate::components::status_bar::StatusMessage;
-use crate::data::settings::{AppScreen, AppTheme, RunMode, SettingsInfo, ShellKind, TerminalKind, TextSize};
+use crate::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
 
 
 #[derive(Debug)]
 pub struct Settings {
-    setting_list: SettingsInfo,
     data_dir: String,
     version: String,
 
@@ -18,7 +17,6 @@ pub struct Settings {
 #[derive(Debug, Clone)]
 pub enum SettingsMessage {
     LoadSettings,
-    SetTheme(AppTheme),
     SetScreen(AppScreen),
     OpenDataDir,
     SetStatusMessage(StatusMessage),
@@ -28,6 +26,4 @@ pub enum SettingsMessage {
     SetTextSize(TextSize),
     SetShell(ShellKind),
     SetTerminal(TerminalKind),
-    SetRunMode(RunMode),
-    ToggleKeepOpen(bool),
 }

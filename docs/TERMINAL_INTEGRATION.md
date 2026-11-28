@@ -37,8 +37,7 @@ are forwarded to its PTY. Basic interactive programs, including nano, work.
 
 The terminal panel contains a single shared selection and status/termination
 icon, with errors when needed. It has no command input or separate Run/Stop
-buttons. Saved-card Run no longer launches a new emulator window. Legacy
-terminal/run-mode/keep-open settings do not affect managed execution.
+buttons. Saved-card Run uses the selected managed terminal regardless of the terminal emulator preference.
 
 ## Components and data flow
 

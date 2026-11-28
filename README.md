@@ -30,7 +30,7 @@ A local shelf for the commands you keep reaching for
 | **Search**              | Match on command body, script name, and tags                                       |
 | **Copy**                | One click to clipboard                                                             |
 | **Run**                 | Execute saved commands in the selected managed terminal                                 |
-| **Settings**            | Theme, text size, preferred shell / terminal, run behaviour                        |
+| **Settings**            | Theme, default screen, text size, preferred shell / terminal                       |
 
 Built with **Rust**
 
@@ -93,13 +93,11 @@ Settings are stored in `~/.shelf/settings.json`:
   "text_size": "normal",
   "shell": "bash",
   "terminal": "kitty",
-  "run_mode": "reuse_session",
-  "keep_open": true,
   "screen": "dashboard"
 }
 ```
 
-Theme and text size apply in the UI. Saved-card Run uses the managed terminal selected on the dashboard. Legacy terminal, run-mode, and keep-open settings do not affect managed execution.
+Theme and text size apply in the UI. Saved-card Run uses the managed terminal selected on the dashboard.
 
 ---
 

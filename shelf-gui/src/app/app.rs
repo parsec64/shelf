@@ -21,6 +21,9 @@ impl App<'static> {
                 theme: Default::default(),
                 screen: Default::default(),
                 text_size: Default::default(),
+                default_screen: Default::default(),
+                shell: Default::default(),
+                terminal: Default::default(),
 
                 home: None,
                 dashboard: None,
@@ -49,7 +52,9 @@ impl App<'static> {
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Settings => match &self.settings {
-                Some(settings) => settings.view(&self.text_size).map(|m| AppMessage::SettingsMessage(m)),
+                Some(settings) => settings.view(
+                    &self.theme, &self.default_screen, &self.text_size, &self.shell, &self.terminal,
+                ).map(AppMessage::SettingsMessage),
                 None => loading_screen_view(&self.text_size),
             },
         }
@@ -93,7 +98,10 @@ impl App<'static> {
                 None => Task::none(),
             },
             AppMessage::SettingsMessage(settings_m) => match &mut self.settings {
-                Some(settings) => settings.update(settings_m, &mut self.screen, &mut self.theme, &mut self.text_size).map(|m| AppMessage::SettingsMessage(m)),
+                Some(settings) => settings.update(
+                    settings_m, &mut self.screen, &mut self.theme, &mut self.default_screen,
+                    &mut self.text_size, &mut self.shell, &mut self.terminal,
+                ).map(AppMessage::SettingsMessage),
                 None => Task::none(),
             },
         }

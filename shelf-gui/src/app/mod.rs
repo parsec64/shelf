@@ -9,7 +9,7 @@ use sqlx::{Pool, Sqlite};
 use home::{Home, HomeMessage};
 use dashboard::{Dashboard, DashboardMessage};
 use settings::{Settings, SettingsMessage};
-use super::data::settings::{AppScreen, AppTheme, TextSize};
+use super::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
 
 
 #[derive(Debug)]
@@ -18,6 +18,9 @@ pub struct App<'a: 'static> {
     theme: AppTheme,
     screen: AppScreen,
     text_size: TextSize,
+    default_screen: AppScreen,
+    shell: ShellKind,
+    terminal: TerminalKind,
 
     home: Option<Home>,
     dashboard: Option<Dashboard>,
