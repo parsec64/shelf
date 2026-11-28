@@ -17,8 +17,10 @@ A local shelf for the commands you keep reaching for
 
 > Built with **Rust**
 
-![Dashboard](screenshots/dashboard.png)
+![Dashboard - Dark](screenshots/dashboard_dark.png)
+![Dashboard - Light](screenshots/dashboard_light.png)
 ![Form](screenshots/form.png)
+![Terminal](screenshots/terminal.png)
 
 ---
 
