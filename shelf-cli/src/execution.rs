@@ -1,5 +1,5 @@
 //! One command execution: owns its PTY and child process.
-use crate::terminal::terminal_size;
+use crate::terminal::{AlternateScreen, terminal_size};
 use anyhow::{Context, ensure};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use shelf_session::ExecutionId;
@@ -17,6 +17,8 @@ pub(crate) struct Execution {
     input: Vec<u8>,
     exit: Option<(u32, Instant)>,
     size: PtySize,
+    parser: vte::Parser,
+    alternate_screen: AlternateScreen,
 }
 impl Execution {
     pub(crate) fn spawn(id: ExecutionId, command: &str, cwd: &PathBuf) -> anyhow::Result<Self> {
@@ -47,6 +49,8 @@ impl Execution {
             input: Vec::new(),
             exit: None,
             size,
+            parser: vte::Parser::new(),
+            alternate_screen: AlternateScreen::default(),
         })
     }
     pub(crate) fn kill_group(&mut self) {
@@ -87,11 +91,14 @@ impl Execution {
             }
         }
         let mut eof = false;
+        let mut drained = false;
         let mut buffer = [0u8; 8192];
         for _ in 0..16 {
             let count = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
             if count > 0 {
-                io::stdout().write_all(&buffer[..count as usize])?;
+                let bytes = &buffer[..count as usize];
+                io::stdout().write_all(bytes)?;
+                self.parser.advance(&mut self.alternate_screen, bytes);
             } else if count == 0 {
                 eof = true;
                 break;
@@ -102,10 +109,11 @@ impl Execution {
                     eof = true;
                     break;
                 }
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) {
+                if error.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                if error.kind() == io::ErrorKind::WouldBlock {
+                    drained = true;
                     break;
                 }
                 return Err(error.into());
@@ -119,7 +127,7 @@ impl Execution {
             self.kill_group(); // Background jobs are not persistent sessions.
         }
         if let Some((code, when)) = self.exit
-            && (eof || when.elapsed() > Duration::from_secs(1))
+            && (eof || (drained && when.elapsed() > Duration::from_secs(1)))
         {
             return Ok(Some(code));
         }
@@ -130,5 +138,6 @@ impl Drop for Execution {
     fn drop(&mut self) {
         self.kill_group();
         let _ = self.child.wait();
+        let _ = self.alternate_screen.restore(&mut io::stdout().lock());
     }
 }

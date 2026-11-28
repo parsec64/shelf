@@ -175,6 +175,15 @@ def main():
             h.finished()
             assert b'cargo 1.' in h.output
             print('PASS remote cargo execution and idle completion', flush=True)
+            h.run("printf 'out-%04d\\n' {1..1600}; printf 'err-%s' final >&2")
+            output = h.until(b'[Development] $ ')
+            h.finished()
+            expected = b''.join(f'out-{i:04}\r\n'.encode() for i in range(1, 1601)) + b'err-final'
+            assert expected in output
+            footer = output.split(expected, 1)[1]
+            assert b'\x1b[?1049l' not in footer, 'plain output must not restore an old cursor'
+            assert footer.index(b'[exit: 0]') < footer.index(b'[Development] $ ')
+            print('PASS multiline stdout and final stderr precede the next prompt', flush=True)
             started = time.monotonic()
             h.run('for i in 1 2 3; do echo "$i"; sleep 1; done')
             h.until(b'\r\n1\r\n')
@@ -190,7 +199,8 @@ def main():
             h.finished()
             assert b'\x1b[32mGreen text\x1b[0m\r\n' in h.output
             print('PASS ANSI sequences preserved', flush=True)
-            execution = h.run('sleep 30')
+            execution = h.run("printf '\\033[?1049h'; sleep 30")
+            h.until(b'\x1b[?1049h')
             send(h.gui, {'type': 'Execute', 'terminal_id': h.id, 'command': 'echo MUST_NOT_RUN'})
             event = receive(h.gui)
             assert event['type'] == 'Error' and 'busy' in event['message'], event
@@ -198,6 +208,8 @@ def main():
             h.state('Stopping')
             result = h.finished(code=None)
             assert result['exit_code'] != 0
+            assert h.output.count(b'\x1b[?1049l') == 1
+            assert h.output.index(b'\x1b[?1049l') < h.output.index(b'[exit: ')
             assert b'MUST_NOT_RUN' not in h.output
             print('PASS busy rejection, Stop and slot release', flush=True)
             h.output = b''
@@ -227,6 +239,7 @@ def main():
             h.finished()
             assert nano_file.read_text() == 'SHELF_NANO_OK\n'
             print('PASS nano full-screen editing, save and exit', flush=True)
+            assert h.output.count(b'\x1b[?1049l') == h.output.count(b'\x1b[?1049h')
             h.run('sleep 30')
             os.write(h.master, b'\x03')
             assert h.finished(code=None)['exit_code'] != 0

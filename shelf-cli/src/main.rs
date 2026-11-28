@@ -144,7 +144,7 @@ fn main() -> anyhow::Result<()> {
                 raw.restore();
                 raw.enable()?;
                 print!(
-                    "\x1b[0m\x1b[?25h\x1b[?1049l\r\n[exit: {}]\r\n",
+                    "\x1b[0m\x1b[?25h\r\n[exit: {}]\r\n",
                     exit_code
                         .map(|c| c.to_string())
                         .unwrap_or_else(|| "failed".into())

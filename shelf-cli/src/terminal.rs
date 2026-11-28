@@ -2,6 +2,41 @@
 use portable_pty::PtySize;
 use std::io::{self, Write};
 
+#[derive(Default)]
+pub(crate) struct AlternateScreen(Option<u16>);
+
+impl vte::Perform for AlternateScreen {
+    fn csi_dispatch(&mut self, params: &vte::Params, intermediates: &[u8], ignore: bool, action: char) {
+        if ignore || intermediates != b"?" {
+            return;
+        }
+        for param in params {
+            if let [mode @ (47 | 1047 | 1049)] = param {
+                match action {
+                    'h' => self.0 = Some(*mode),
+                    'l' => self.0 = None,
+                    _ => (),
+                }
+            }
+        }
+    }
+
+    fn esc_dispatch(&mut self, intermediates: &[u8], ignore: bool, byte: u8) {
+        if !ignore && intermediates.is_empty() && byte == b'c' {
+            self.0 = None; // Full terminal reset.
+        }
+    }
+}
+
+impl AlternateScreen {
+    pub(crate) fn restore(&mut self, output: &mut impl Write) -> io::Result<()> {
+        if let Some(mode) = self.0.take() {
+            write!(output, "\x1b[?{mode}l")?;
+        }
+        Ok(())
+    }
+}
+
 pub(crate) struct RawTerminal(libc::termios);
 impl RawTerminal {
     pub(crate) fn new() -> io::Result<Self> {
@@ -32,7 +67,7 @@ impl RawTerminal {
 impl Drop for RawTerminal {
     fn drop(&mut self) {
         self.restore();
-        let _ = io::stdout().write_all(b"\x1b[0m\x1b[?25h\x1b[?1049l\r\n");
+        let _ = io::stdout().write_all(b"\x1b[0m\x1b[?25h\r\n");
     }
 }
 pub(crate) fn terminal_size() -> PtySize {

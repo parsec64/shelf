@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn legacy_settings_preserve_preferences_and_drop_removed_fields_on_save() {
-        let json = r#"{"theme":"light","screen":"dashboard","text_size":"large","shell":"bash","terminal":"kitty","run_mode":"reuse_session","keep_open":false}"#;
+        let json = r#"{"theme":"light","screen":"dashboard","text_size":"large","shell":"bash","terminal":"gnome","run_mode":"reuse_session","keep_open":false}"#;
         let settings: SettingsInfo = serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_value(settings).unwrap(), serde_json::json!({
             "theme": "light", "screen": "dashboard", "text_size": "large",
