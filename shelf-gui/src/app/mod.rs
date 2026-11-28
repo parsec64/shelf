@@ -1,17 +1,16 @@
 mod app;
-mod home;
 mod dashboard;
+mod home;
 mod settings;
 
-use std::sync::Arc;
 use sqlx::{Pool, Sqlite};
+use std::sync::Arc;
 
-use home::{Home, HomeMessage};
-use dashboard::{Dashboard, DashboardMessage};
-use settings::{Settings, SettingsMessage};
 use super::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
 use crate::services::session::SessionManager;
-
+use dashboard::{Dashboard, DashboardMessage};
+use home::{Home, HomeMessage};
+use settings::{Settings, SettingsMessage};
 
 #[derive(Debug)]
 pub struct App<'a: 'static> {

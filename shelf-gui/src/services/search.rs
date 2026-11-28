@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use sqlx::{SqlitePool, prelude::FromRow};
 
-
 #[derive(Debug, Clone, FromRow)]
 pub struct SearchRow {
     pub id: i32,

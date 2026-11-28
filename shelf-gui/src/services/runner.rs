@@ -5,7 +5,6 @@ use crate::data::settings::{SettingsInfo, ShellKind, TerminalKind};
 /// Starts a saved item in a new terminal. Successful spawning does not mean
 /// the command itself succeeded; its output and exit status stay in the terminal.
 pub fn run(content: &str, settings: &SettingsInfo) -> Result<(), String> {
-
     let shell = match settings.shell {
         ShellKind::Bash => "bash",
     };
@@ -31,11 +30,14 @@ pub fn run(content: &str, settings: &SettingsInfo) -> Result<(), String> {
         read -r _
         exit "$status"
     "#;
-    command.arg(WRAPPER)
-        .arg("shelf")
-        .arg(content);
+    command.arg(WRAPPER).arg("shelf").arg(content);
 
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    command.spawn().map_err(|e| format!("Could not launch {terminal}: {e}"))?;
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
+        .spawn()
+        .map_err(|e| format!("Could not launch {terminal}: {e}"))?;
     Ok(())
 }

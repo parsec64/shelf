@@ -1,4 +1,5 @@
-//! The Shelf prompt shown between command executions.
+// The Shelf prompt shown between command executions.
+
 use std::{
     env,
     io::{self, Write},
@@ -16,6 +17,7 @@ pub(crate) fn prompt_prefix(name: &str, cwd: &std::path::Path) -> String {
         .and_then(|home| cwd.strip_prefix(home).ok())
         .map(|p| format!("~/{}", p.display()))
         .unwrap_or_else(|| cwd.display().to_string());
+
     // Environment/path strings are display data, not terminal escape sequences.
     let clean = |s: &str| s.chars().filter(|c| !c.is_control()).collect::<String>();
     format!(
@@ -27,13 +29,13 @@ pub(crate) fn prompt_prefix(name: &str, cwd: &std::path::Path) -> String {
     )
 }
 
-pub(crate) fn prompt(prefix: &str, line: &[u8]) -> io::Result<()> {
+pub(crate) fn draw_prompt(prefix: &str, line: &[u8]) -> io::Result<()> {
     print!("{prefix}{}", String::from_utf8_lossy(line));
     io::stdout().flush()
 }
 
 // A full last column wraps only when the terminal receives the next printable cell.
-fn wrapped_rows(text: &str, columns: usize) -> Vec<usize> {
+fn wrapped_row_starts(text: &str, columns: usize) -> Vec<usize> {
     let mut starts = vec![0];
     let mut column = 0;
     for (offset, grapheme) in text.grapheme_indices(true) {
@@ -56,19 +58,23 @@ pub(crate) fn backspace(
     if line.is_empty() {
         return Ok(());
     }
+
     let columns = usize::from(size.cols.max(1));
     let height = usize::from(size.rows.max(1));
     let mut displayed = format!("{prefix}{}", String::from_utf8_lossy(line));
-    let old_rows = wrapped_rows(&displayed, columns);
+    let old_rows = wrapped_row_starts(&displayed, columns);
     let rows_up = old_rows.len().min(height) - 1;
 
+    // Remove one displayed character, including combining marks. Input may end mid-UTF-8 sequence.
     let keep = match std::str::from_utf8(line) {
         Ok(text) => text.grapheme_indices(true).next_back().unwrap().0,
         Err(error) => error.valid_up_to(),
     };
     line.truncate(keep);
     displayed.truncate(prefix.len() + keep);
-    let rows = wrapped_rows(&displayed, columns);
+
+    // If the command filled the screen, redraw from its first still-visible row.
+    let rows = wrapped_row_starts(&displayed, columns);
     let visible_start = rows[rows.len().saturating_sub(height)];
 
     write!(output, "\r")?;
@@ -84,7 +90,11 @@ mod tests {
     use portable_pty::PtySize;
 
     fn check_deletions(prefix: &str, input: &str, history: &str) {
-        let size = PtySize { cols: 10, rows: 6, ..PtySize::default() };
+        let size = PtySize {
+            cols: 10,
+            rows: 6,
+            ..PtySize::default()
+        };
         let fresh_screen = |line: &[u8]| {
             let mut terminal = vt100::Parser::new(size.rows, size.cols, 0);
             terminal.process(history.as_bytes());
@@ -101,10 +111,16 @@ mod tests {
             assert_eq!(line, &input.as_bytes()[..keep]);
             let expected = fresh_screen(&line);
             assert_eq!(terminal.screen().contents(), expected.screen().contents());
-            assert_eq!(terminal.screen().cursor_position(), expected.screen().cursor_position());
+            assert_eq!(
+                terminal.screen().cursor_position(),
+                expected.screen().cursor_position()
+            );
         }
         terminal.process(b"x");
-        assert_eq!(terminal.screen().contents(), fresh_screen(b"x").screen().contents());
+        assert_eq!(
+            terminal.screen().contents(),
+            fresh_screen(b"x").screen().contents()
+        );
     }
 
     #[test]

@@ -1,31 +1,31 @@
-use iced::{Alignment, Background, Border, Element, Length, Theme, color};
 use iced::widget::{button, center_x, container, row, space, text, text_input};
+use iced::{Alignment, Background, Border, Element, Length, Theme, color};
 use iced_phosphor::regular;
 
 use super::{Dashboard, DashboardMessage};
 use crate::data::settings::{AppScreen, AppTheme, TextSize};
 use crate::utils::font_size::font_size;
 
-
 impl Dashboard {
-    pub fn navigator_view(&self, title: &'static str, theme: &AppTheme, text_size: &TextSize) -> Element<'_, DashboardMessage> {
+    pub fn navigator_view(
+        &self,
+        title: &'static str,
+        theme: &AppTheme,
+        text_size: &TextSize,
+    ) -> Element<'_, DashboardMessage> {
         container(
             row![
                 // App name
-                button(
-                    text(title)
-                        .size(font_size(18.0, text_size)))
-                        .style(|theme: &Theme, _| {
-                            button::Style {
-                                border: Border::default(),
-                                text_color: theme.palette().text,
-                                ..Default::default()
-                            }
+                button(text(title).size(font_size(18.0, text_size)))
+                    .style(|theme: &Theme, _| {
+                        button::Style {
+                            border: Border::default(),
+                            text_color: theme.palette().text,
+                            ..Default::default()
                         }
-                )
-                .padding([0, 15])
-                .on_press(DashboardMessage::SetScreen(AppScreen::Home)),
-
+                    })
+                    .padding([0, 15])
+                    .on_press(DashboardMessage::SetScreen(AppScreen::Home)),
                 // Search bar
                 center_x(
                     container(
@@ -37,14 +37,14 @@ impl Dashboard {
                                     text_color: theme.palette().primary,
                                     ..Default::default()
                                 }),
-
                             // Input
                             text_input("Search", &self.search_query)
                                 .on_input(|query| DashboardMessage::SetSearchQuery(Some(query)))
                                 .on_submit(DashboardMessage::Search)
                                 .size(font_size(16.0, text_size))
                                 .style(|theme: &Theme, _| text_input::Style {
-                                    background: Background::Color(theme.palette().background).scale_alpha(0.0),
+                                    background: Background::Color(theme.palette().background)
+                                        .scale_alpha(0.0),
                                     border: Border {
                                         ..Default::default()
                                     },
@@ -53,16 +53,17 @@ impl Dashboard {
                                     value: theme.palette().text,
                                     selection: theme.palette().primary.scale_alpha(0.3),
                                 }),
-
                             // Clear button
                             match self.search_query.as_str() {
                                 "" => container(space()),
-                                _ => container(button(regular::x().size(font_size(15.0, text_size)))
-                                    .on_press(DashboardMessage::SetSearchQuery(None))
-                                    .style(|theme, _| button::Style {
-                                        text_color: theme.palette().primary,
-                                        ..Default::default()
-                                    })),
+                                _ => container(
+                                    button(regular::x().size(font_size(15.0, text_size)))
+                                        .on_press(DashboardMessage::SetSearchQuery(None))
+                                        .style(|theme, _| button::Style {
+                                            text_color: theme.palette().primary,
+                                            ..Default::default()
+                                        })
+                                ),
                             }
                         ]
                         .align_y(Alignment::Center)
@@ -81,7 +82,6 @@ impl Dashboard {
                 )
                 .width(Length::Fill)
                 .padding(3),
-
                 // Shortcuts
                 row![
                     // Settings
@@ -91,7 +91,6 @@ impl Dashboard {
                             ..Default::default()
                         })
                         .on_press(DashboardMessage::SetScreen(AppScreen::Settings)),
-
                     // Switch theme
                     button(match theme {
                         AppTheme::Dark => regular::moon()
@@ -109,7 +108,7 @@ impl Dashboard {
                 .spacing(10),
             ]
             .align_y(Alignment::Center)
-            .spacing(20)
+            .spacing(20),
         )
         .padding([5, 20])
         .style(|theme| container::Style {

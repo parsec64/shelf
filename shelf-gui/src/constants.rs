@@ -5,11 +5,9 @@ use sqlx::migrate::Migrator;
 
 use crate::data::settings::SettingsInfo;
 
-
 // App
 pub const APP_NAME: &str = "Shelf";
 pub const APP_VERSION: &str = "0.1.0";
-
 
 // Data
 pub const DATA_DIR_NAME: &str = ".shelf";
@@ -24,7 +22,6 @@ pub static DATA_DIR_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 // Cached settings
 pub static SETTINGS: OnceLock<Mutex<SettingsInfo>> = OnceLock::new();
-
 
 // Groups
 // Special groups except default don't exists in the database and are created dynamically

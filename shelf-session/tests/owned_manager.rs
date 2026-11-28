@@ -1,19 +1,33 @@
-use shelf_session::{ClientId, ClientMessage, Role, ServerMessage, connect, discovery, read_frame, write_frame};
+use shelf_session::{
+    ClientId, ClientMessage, Role, ServerMessage, connect, discovery, read_frame, write_frame,
+};
 use std::{process::Stdio, time::Duration};
-use tokio::{net::TcpStream, process::{Child, Command}, time::{sleep, timeout}};
+use tokio::{
+    net::TcpStream,
+    process::{Child, Command},
+    time::{sleep, timeout},
+};
 
 async fn manager() -> (tempfile::TempDir, Child, discovery::Endpoint) {
     let root = tempfile::tempdir().unwrap();
     let directory = root.path().join("instance");
     let child = Command::new(env!("CARGO_BIN_EXE_shelf-session"))
-        .arg("--parent-pipe").env("SHELF_RUNTIME_DIR", &directory)
-        .stdin(Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+        .arg("--parent-pipe")
+        .env("SHELF_RUNTIME_DIR", &directory)
+        .stdin(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
     let endpoint = timeout(Duration::from_secs(5), async {
         loop {
-            if let Ok(endpoint) = discovery::load_from(&directory) { break endpoint; }
+            if let Ok(endpoint) = discovery::load_from(&directory) {
+                break endpoint;
+            }
             sleep(Duration::from_millis(10)).await;
         }
-    }).await.unwrap();
+    })
+    .await
+    .unwrap();
     (root, child, endpoint)
 }
 
@@ -33,7 +47,11 @@ async fn separate_owners_have_independent_registries_and_lifetimes() {
         let (_dir_b, mut b, endpoint_b) = manager().await;
         let id_a = ClientId::new();
         let id_b = ClientId::new();
-        let role = |id| Role::Terminal { id, name: "Development".into(), shell: "bash".into() };
+        let role = |id| Role::Terminal {
+            id,
+            name: "Development".into(),
+            shell: "bash".into(),
+        };
         let mut cli_a = connect(&endpoint_a, role(id_a)).await.unwrap();
         let _cli_b = connect(&endpoint_b, role(id_b)).await.unwrap();
         let mut gui_a = connect(&endpoint_a, Role::Gui).await.unwrap();
@@ -48,5 +66,7 @@ async fn separate_owners_have_independent_registries_and_lifetimes() {
         assert_only_client(&mut gui_b, id_b).await;
         drop(b.stdin.take());
         assert!(b.wait().await.unwrap().success());
-    }).await.unwrap();
+    })
+    .await
+    .unwrap();
 }

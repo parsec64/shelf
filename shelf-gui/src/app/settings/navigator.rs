@@ -6,7 +6,6 @@ use super::{Settings, SettingsMessage};
 use crate::data::settings::{AppScreen, TextSize};
 use crate::utils::font_size::font_size;
 
-
 impl Settings {
     pub fn navigator_view(&self, text_size: &TextSize) -> Element<'static, SettingsMessage> {
         container(
@@ -21,7 +20,6 @@ impl Settings {
                         }
                     })
                     .on_press(SettingsMessage::SetScreen(AppScreen::Dashboard)),
-
                 // Title
                 text("Settings")
                     .size(font_size(18.0, text_size))

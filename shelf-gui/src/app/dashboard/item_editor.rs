@@ -1,15 +1,20 @@
 use iced::theme::Palette;
 use iced::widget::{Row, center, center_y};
+use iced::widget::{
+    button, column, container, row, space, text,
+    text::Wrapping,
+    text_editor,
+    text_editor::{Action, Content},
+    text_input,
+};
 use iced::{Background, Border, Color, Element, Length, Padding, Theme, color};
-use iced::widget::{button, column, container, row, space, text, text::Wrapping, text_editor, text_input, text_editor::{Content, Action}};
 use iced_phosphor::regular;
 
 use super::{Dashboard, DashboardMessage};
 use crate::components::modal::modal_view;
-use crate::utils::formatting::clamp_name;
 use crate::data::settings::TextSize;
 use crate::utils::font_size::font_size;
-
+use crate::utils::formatting::clamp_name;
 
 // TODO: implement helper functions for each dialog type
 #[derive(Debug, Clone, Default)]
@@ -62,7 +67,6 @@ impl Dashboard {
                             color: Some(Self::accent_color(&editor.dialog, &theme.palette())),
                             ..Default::default()
                         }),
-
                         // Error message
                         container(
                             match &editor.error {
@@ -76,22 +80,23 @@ impl Dashboard {
                             })
                         )
                         .padding(5),
-
-
                         // Input fields, Tag input / Body text
                         match editor.dialog {
-                            Dialog::DeleteGroup | Dialog::DeleteCommand | Dialog::DeleteScript => column![
-                                match &editor.name {
+                            Dialog::DeleteGroup | Dialog::DeleteCommand | Dialog::DeleteScript =>
+                                column![match &editor.name {
                                     Some(name) => container(
-                                        text(format!("Are you sure you want to delete '{}' ?", clamp_name(name, 30))).size(font_size(13.0, text_size))
+                                        text(format!(
+                                            "Are you sure you want to delete '{}' ?",
+                                            clamp_name(name, 30)
+                                        ))
+                                        .size(font_size(13.0, text_size))
                                     )
                                     .padding(Padding {
                                         bottom: 15.0,
                                         ..Default::default()
                                     }),
                                     None => container(space()),
-                                }
-                            ],
+                                }],
                             _ => column![
                                 match &editor.name {
                                     Some(name) => Self::text_input_view(
@@ -99,67 +104,85 @@ impl Dashboard {
                                             Dialog::NewCommand | Dialog::EditCommand => "Content",
                                             _ => "Name",
                                         },
-                                        name, &false, |name| DashboardMessage::SetItemEditorName(name),
+                                        name,
+                                        &false,
+                                        |name| DashboardMessage::SetItemEditorName(name),
                                         text_size
                                     ),
                                     None => space().into(),
                                 },
                                 match &editor.content {
-                                    Some(content) => Self::text_editor_view("Content", content, true, &false, |action| DashboardMessage::SetItemEditorContent(action), text_size),
+                                    Some(content) => Self::text_editor_view(
+                                        "Content",
+                                        content,
+                                        true,
+                                        &false,
+                                        |action| DashboardMessage::SetItemEditorContent(action),
+                                        text_size
+                                    ),
                                     None => space().into(),
                                 },
                                 match &editor.description {
-                                    Some(description) => Self::text_editor_view("Description (optional)", description, false, &false, |action| DashboardMessage::SetItemEditorDescription(action), text_size),
+                                    Some(description) => Self::text_editor_view(
+                                        "Description (optional)",
+                                        description,
+                                        false,
+                                        &false,
+                                        |action| DashboardMessage::SetItemEditorDescription(action),
+                                        text_size
+                                    ),
                                     None => space().into(),
                                 },
                                 match &editor.tags {
-                                    Some(tags) => Self::tag_input_view(tags, &editor.tag.as_deref().unwrap_or(""), &false, |tag| DashboardMessage::SetItemEditorTag(tag), DashboardMessage::AddToItemEditorTags, |index| DashboardMessage::RemoveFromItemEditorTags(index), text_size),
+                                    Some(tags) => Self::tag_input_view(
+                                        tags,
+                                        &editor.tag.as_deref().unwrap_or(""),
+                                        &false,
+                                        |tag| DashboardMessage::SetItemEditorTag(tag),
+                                        DashboardMessage::AddToItemEditorTags,
+                                        |index| DashboardMessage::RemoveFromItemEditorTags(index),
+                                        text_size
+                                    ),
                                     None => space().into(),
                                 },
-
                             ]
                             .spacing(10),
                         },
-
                         // Confirm, Cancel
                         row![
-                            space()
-                                .width(Length::Fill),
-
+                            space().width(Length::Fill),
                             // Cancel
-                            button(center(
-                                text("Cancel").size(font_size(16.0, text_size))
-                            ))
-                            .on_press(DashboardMessage::CloseItemEditor)
-                            .height(40)
-                            .width(100)
-                            .style(|theme: &Theme, _| button::Style {
-                                border: Border {
-                                    color: theme.palette().primary,
-                                    width: 1.0,
-                                    radius: 5.into(),
-                                },
-                                text_color: theme.palette().text,
-                                ..Default::default()
-                            }),
-
-                            space()
-                                .width(15),
-
+                            button(center(text("Cancel").size(font_size(16.0, text_size))))
+                                .on_press(DashboardMessage::CloseItemEditor)
+                                .height(40)
+                                .width(100)
+                                .style(|theme: &Theme, _| button::Style {
+                                    border: Border {
+                                        color: theme.palette().primary,
+                                        width: 1.0,
+                                        radius: 5.into(),
+                                    },
+                                    text_color: theme.palette().text,
+                                    ..Default::default()
+                                }),
+                            space().width(15),
                             // Confirm
                             button(center(
-                                text("Confirm")
-                                    .size(font_size(16.0, text_size))
-                                    .style(|_| text::Style {
+                                text("Confirm").size(font_size(16.0, text_size)).style(|_| {
+                                    text::Style {
                                         color: Some(color!(0x27374D)),
                                         ..Default::default()
-                                    })
+                                    }
+                                })
                             ))
                             .on_press(DashboardMessage::SubmitItemForm)
                             .height(40)
                             .width(100)
                             .style(|theme: &Theme, _| button::Style {
-                                background: Some(Background::Color(Self::accent_color(&editor.dialog, &theme.palette()))),
+                                background: Some(Background::Color(Self::accent_color(
+                                    &editor.dialog,
+                                    &theme.palette()
+                                ))),
                                 border: Border {
                                     color: Self::accent_color(&editor.dialog, &theme.palette()),
                                     width: 1.0,
@@ -172,11 +195,14 @@ impl Dashboard {
                         .spacing(10)
                     ]
                     .padding(30)
-                    .spacing(10)
+                    .spacing(10),
                 )
                 .width(match editor.dialog {
-                    Dialog::NewGroup | Dialog::EditGroup |
-                    Dialog::DeleteGroup | Dialog::DeleteCommand | Dialog::DeleteScript => 430.0,
+                    Dialog::NewGroup
+                    | Dialog::EditGroup
+                    | Dialog::DeleteGroup
+                    | Dialog::DeleteCommand
+                    | Dialog::DeleteScript => 430.0,
                     _ => font_size(500.0, text_size),
                 })
                 .height(Length::Shrink)
@@ -186,31 +212,25 @@ impl Dashboard {
                         width: 1.0,
                         radius: 5.into(),
                     },
-                    background: Some(Background::from(theme.extended_palette().background.base.color)),
+                    background: Some(Background::from(
+                        theme.extended_palette().background.base.color,
+                    )),
                     ..Default::default()
                 }),
-
                 DashboardMessage::CloseItemEditor,
-
-                0.4
+                0.4,
             )
             .into(),
 
-            None => space().into()
+            None => space().into(),
         }
     }
 
     fn accent_color(item_box: &Dialog, palette: &Palette) -> Color {
         match item_box {
-            Dialog::NewGroup | Dialog::NewCommand | Dialog::NewScript => {
-                palette.success
-            },
-            Dialog::EditGroup | Dialog::EditCommand | Dialog::EditScript => {
-                palette.primary
-            },
-            Dialog::DeleteGroup | Dialog::DeleteCommand | Dialog::DeleteScript => {
-                palette.danger
-            },
+            Dialog::NewGroup | Dialog::NewCommand | Dialog::NewScript => palette.success,
+            Dialog::EditGroup | Dialog::EditCommand | Dialog::EditScript => palette.primary,
+            Dialog::DeleteGroup | Dialog::DeleteCommand | Dialog::DeleteScript => palette.danger,
         }
     }
 
@@ -219,9 +239,10 @@ impl Dashboard {
         value: &'a str,
         error: &'a bool,
         on_input: F,
-        text_size: &TextSize
+        text_size: &TextSize,
     ) -> Element<'a, DashboardMessage>
-        where F: Fn(String) -> DashboardMessage + 'a
+    where
+        F: Fn(String) -> DashboardMessage + 'a,
     {
         text_input(placeholder, value)
             .on_input(on_input)
@@ -254,9 +275,10 @@ impl Dashboard {
         highlight: bool,
         error: &'a bool,
         on_action: F,
-        text_size: &TextSize
+        text_size: &TextSize,
     ) -> Element<'a, DashboardMessage>
-        where F: Fn(Action) -> DashboardMessage + 'a
+    where
+        F: Fn(Action) -> DashboardMessage + 'a,
     {
         text_editor(content)
             .on_action(on_action)
@@ -270,7 +292,7 @@ impl Dashboard {
                     true => "bash",
                     false => "plain_text",
                 },
-                iced_highlighter::Theme::Base16Eighties
+                iced_highlighter::Theme::Base16Eighties,
             )
             .style(move |theme: &Theme, _| text_editor::Style {
                 background: Background::Color(theme.palette().primary.scale_alpha(0.1)),
@@ -299,15 +321,18 @@ impl Dashboard {
         on_input: impl Fn(String) -> DashboardMessage + 'a,
         on_add: DashboardMessage,
         on_remove: impl Fn(usize) -> DashboardMessage + 'a,
-        text_size: &TextSize
+        text_size: &TextSize,
     ) -> Element<'a, DashboardMessage> {
-        fn tag_view<'a>(name: &'a str, on_remove: impl Fn() -> DashboardMessage, text_size: &TextSize) -> Element<'a, DashboardMessage> {
+        fn tag_view<'a>(
+            name: &'a str,
+            on_remove: impl Fn() -> DashboardMessage,
+            text_size: &TextSize,
+        ) -> Element<'a, DashboardMessage> {
             container(
                 row![
                     text(name)
                         .color(color!(0xF8F8F2))
                         .size(font_size(13.0, text_size)),
-
                     button(regular::x().size(font_size(15.0, text_size)))
                         .on_press(on_remove())
                         .padding(0)
@@ -333,18 +358,11 @@ impl Dashboard {
 
         column![
             // Tag list
-            tags
-                .iter()
+            tags.iter()
                 .enumerate()
-                .fold(
-                    Row::new()
-                        .spacing(5),
-                    |row, (index, name)| row.push(
-                        tag_view(name, || on_remove(index), text_size)
-                    )
-                )
+                .fold(Row::new().spacing(5), |row, (index, name)| row
+                    .push(tag_view(name, || on_remove(index), text_size)))
                 .wrap(),
-
             row![
                 // Input
                 text_input("Tag name", tag)
@@ -370,21 +388,20 @@ impl Dashboard {
                         value: theme.palette().text,
                         selection: theme.palette().primary.scale_alpha(0.3),
                     }),
-
                 // Add
                 button(center_y(regular::plus().size(font_size(20.0, text_size))))
-                .on_press(on_add)
-                .height(font_size(40.0, text_size)) // ISSUE: Approximate height that fits the input field
-                .style(|theme, _| button::Style {
-                    text_color: theme.palette().text,
-                    border: Border {
-                        color: theme.palette().primary,
-                        width: 1.0,
-                        radius: 5.0.into(),
+                    .on_press(on_add)
+                    .height(font_size(40.0, text_size)) // ISSUE: Approximate height that fits the input field
+                    .style(|theme, _| button::Style {
+                        text_color: theme.palette().text,
+                        border: Border {
+                            color: theme.palette().primary,
+                            width: 1.0,
+                            radius: 5.0.into(),
+                            ..Default::default()
+                        },
                         ..Default::default()
-                    },
-                    ..Default::default()
-                }),
+                    }),
             ]
             .spacing(5),
         ]

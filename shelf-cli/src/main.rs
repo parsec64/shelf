@@ -1,4 +1,5 @@
-//! Shelf's interactive CLI: control messages use TCP; terminal output stays local.
+// Shelf's interactive CLI: control messages use TCP; terminal output stays local.
+
 mod execution;
 mod network;
 mod prompt;
@@ -6,8 +7,8 @@ mod terminal;
 
 use anyhow::ensure;
 use execution::Execution;
-use network::Network;
-use prompt::{backspace, prompt, prompt_prefix};
+use network::SessionConnection;
+use prompt::{backspace, draw_prompt, prompt_prefix};
 use shelf_session::{ClientId, ClientMessage, Outcome, Role, ServerMessage};
 use std::{
     env,
@@ -41,37 +42,47 @@ fn main() -> anyhow::Result<()> {
         io::stdin().is_terminal() && io::stdout().is_terminal(),
         "Run shelf-cli inside a terminal emulator"
     );
-    let id = ClientId::new();
+
+    let client_id = ClientId::new();
     let cwd = env::current_dir()?;
     let prefix = prompt_prefix(&name, &cwd);
-    let network = Network::start(Role::Terminal {
-        id,
+    let connection = SessionConnection::connect(Role::Terminal {
+        id: client_id,
         name: name.clone(),
         shell: "bash".into(),
     })?;
+
     let quit = Arc::new(AtomicBool::new(false));
     for signal in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
         signal_hook::flag::register(signal, quit.clone())?;
     }
+
     println!("Shelf Terminal Client\n\nWindow: {name}\nShell: bash\n");
-    let raw = RawTerminal::new()?;
+    let raw_terminal = RawTerminal::new()?;
+
     // Declared after the terminal guard so children are killed before restoration.
-    let mut active: Option<Execution> = None;
+    let mut active_execution: Option<Execution> = None;
     let mut line = Vec::new();
-    let mut pending = false;
-    prompt(&prefix, &line)?;
+    let mut awaiting_reservation = false;
+    draw_prompt(&prefix, &line)?;
+
     while !quit.load(Ordering::SeqCst) {
-        if network.closed.load(Ordering::SeqCst) {
+        if connection.closed.load(Ordering::SeqCst) {
             anyhow::bail!("Session manager disconnected; active command terminated");
         }
-        while let Ok(message) = network.incoming.try_recv() {
+
+        // Both typed and dashboard commands start here once the manager reserves this terminal.
+        while let Ok(message) = connection.incoming.try_recv() {
             match message {
                 ServerMessage::Execute {
                     execution_id,
                     command,
                 } => {
-                    ensure!(active.is_none(), "Manager sent overlapping executions");
-                    pending = false;
+                    ensure!(
+                        active_execution.is_none(),
+                        "Manager sent overlapping executions"
+                    );
+                    awaiting_reservation = false;
                     print!(
                         "\r\n[Shelf] {}\r\n",
                         command
@@ -80,85 +91,75 @@ fn main() -> anyhow::Result<()> {
                             .collect::<String>()
                     );
                     io::stdout().flush()?;
+
                     match Execution::spawn(execution_id, &command, &cwd) {
                         Ok(execution) => {
-                            active = Some(execution);
-                            network.send(ClientMessage::Started { execution_id })?;
+                            active_execution = Some(execution);
+                            connection.send(ClientMessage::Started { execution_id })?;
                         }
                         Err(error) => {
-                            let error: String = error
-                                .to_string()
-                                .chars()
-                                .filter(|c| !c.is_control())
-                                .take(120)
-                                .collect();
+                            let error = execution_error_message(&error);
                             eprint!("Could not start command: {error}\r\n");
-                            network.send(ClientMessage::Finished {
+                            connection.send(ClientMessage::Finished {
                                 outcome: Outcome {
                                     execution_id,
                                     exit_code: None,
                                     error: Some(error),
                                 },
                             })?;
-                            prompt(&prefix, &line)?;
+                            draw_prompt(&prefix, &line)?;
                         }
                     }
                 }
                 ServerMessage::Stop { execution_id } => {
-                    if let Some(execution) = &mut active
+                    if let Some(execution) = &mut active_execution
                         && execution.id == execution_id
                     {
-                        execution.kill_group();
+                        execution.kill_process_group();
                     }
                 }
                 ServerMessage::Error { message } => {
-                    pending = false;
+                    awaiting_reservation = false;
                     eprint!("\r\nShelf: {message}\r\n");
-                    if active.is_none() {
-                        prompt(&prefix, &line)?;
+                    if active_execution.is_none() {
+                        draw_prompt(&prefix, &line)?;
                     }
                 }
                 _ => (),
             }
         }
-        if let Some(execution) = &mut active {
-            let result = execution.pump();
+
+        if let Some(execution) = &mut active_execution {
+            let result = execution.poll_io();
             if !matches!(result, Ok(None)) {
                 let execution_id = execution.id;
                 let (exit_code, error) = match result {
                     Ok(code) => (code, None),
-                    Err(error) => (
-                        None,
-                        Some(
-                            error
-                                .to_string()
-                                .chars()
-                                .filter(|c| !c.is_control())
-                                .take(120)
-                                .collect(),
-                        ),
-                    ),
+                    Err(error) => (None, Some(execution_error_message(&error))),
                 };
-                drop(active.take());
+
+                drop(active_execution.take());
                 // Restore terminal modes even when a program failed or was stopped.
-                raw.restore();
-                raw.enable()?;
+                raw_terminal.restore();
+                raw_terminal.enable()?;
                 print!(
                     "\x1b[0m\x1b[?25h\r\n[exit: {}]\r\n",
                     exit_code
                         .map(|c| c.to_string())
                         .unwrap_or_else(|| "failed".into())
                 );
-                network.send(ClientMessage::Finished {
+                connection.send(ClientMessage::Finished {
                     outcome: Outcome {
                         execution_id,
                         exit_code,
                         error,
                     },
                 })?;
-                prompt(&prefix, &line)?;
+                draw_prompt(&prefix, &line)?;
             }
         }
+
+        // Bound the stdin wait so manager events and child output are serviced while the user is idle.
         let mut poll = libc::pollfd {
             fd: 0,
             events: libc::POLLIN,
@@ -183,22 +184,32 @@ fn main() -> anyhow::Result<()> {
             if count < 0 {
                 continue;
             }
-            if let Some(execution) = &mut active {
-                execution.input(&bytes[..count as usize]);
-            } else if !pending {
+
+            // A running child handles its own keystrokes. The idle prompt handles line editing.
+            if let Some(execution) = &mut active_execution {
+                execution.queue_input(&bytes[..count as usize]);
+            } else if !awaiting_reservation {
                 for byte in &bytes[..count as usize] {
                     match *byte {
                         3 => {
+                            // Ctrl-C
                             line.clear();
                             print!("^C\r\n");
-                            prompt(&prefix, &line)?;
+                            draw_prompt(&prefix, &line)?;
                         }
                         4 if line.is_empty() => {
+                            // Ctrl-D
                             quit.store(true, Ordering::SeqCst);
                             break;
                         }
                         8 | 127 => {
-                                backspace(&mut io::stdout().lock(), &prefix, &mut line, terminal::terminal_size())?;
+                            // Backspace or DEL
+                            backspace(
+                                &mut io::stdout().lock(),
+                                &prefix,
+                                &mut line,
+                                terminal::terminal_size(),
+                            )?;
                         }
                         b'\r' | b'\n' => {
                             print!("\r\n");
@@ -213,17 +224,17 @@ fn main() -> anyhow::Result<()> {
                             if command.trim() == "clear" {
                                 // Erase the screen and scrollback, then home the cursor.
                                 print!("\x1b[2J\x1b[3J\x1b[H");
-                                prompt(&prefix, &line)?;
+                                draw_prompt(&prefix, &line)?;
                                 break;
                             }
                             if !command.trim().is_empty() {
-                                network.send(ClientMessage::Execute {
-                                    terminal_id: id,
+                                connection.send(ClientMessage::Execute {
+                                    terminal_id: client_id,
                                     command,
                                 })?;
-                                pending = true;
+                                awaiting_reservation = true;
                             } else {
-                                prompt(&prefix, &line)?;
+                                draw_prompt(&prefix, &line)?;
                             }
                             break;
                         }
@@ -238,7 +249,18 @@ fn main() -> anyhow::Result<()> {
             }
         }
     }
-    drop(active);
-    network.send(ClientMessage::Unregister)?;
+
+    drop(active_execution);
+    connection.send(ClientMessage::Unregister)?;
     Ok(())
+}
+
+// Execution failures are displayed in the CLI and forwarded to the manager.
+fn execution_error_message(error: &anyhow::Error) -> String {
+    error
+        .to_string()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(120)
+        .collect()
 }

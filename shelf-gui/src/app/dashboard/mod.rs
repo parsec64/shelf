@@ -1,23 +1,22 @@
 mod dashboard;
-mod navigator;
-mod sidebar;
 mod group;
 mod item_editor;
+mod navigator;
 mod search_result;
+mod sidebar;
 mod terminal_panel;
 
-use std::sync::Arc;
 use iced::widget::text_editor::Action;
 use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
+use std::sync::Arc;
 
-use item_editor::{ItemEditor, Dialog};
-use terminal_panel::{TerminalPanel, TerminalPanelMessage, TerminalCreationMessage};
 use crate::app::dashboard::search_result::SearchResult;
 use crate::components::status_bar::StatusMessage;
 use crate::data::settings::AppScreen;
 use crate::services::{group::GroupRow, item::ItemRow, search::SearchRow};
-
+use item_editor::{Dialog, ItemEditor};
+use terminal_panel::{TerminalCreationMessage, TerminalPanel, TerminalPanelMessage};
 
 #[derive(Debug)]
 pub struct Dashboard {
@@ -37,7 +36,7 @@ pub struct Dashboard {
 
     pub terminal_panel: TerminalPanel,
 
-    pub pool: Arc<SqlitePool>
+    pub pool: Arc<SqlitePool>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -128,8 +127,8 @@ pub enum DashboardMessage {
     AddToItemEditorTags,
     RemoveFromItemEditorTags(usize),
     SetItemEditorError(String),
-    CloseItemEditor, // Immediately closes the item box
-    SubmitItemForm, // Emitting Task -> ItemBoxDone without closing
+    CloseItemEditor,                        // Immediately closes the item box
+    SubmitItemForm,                         // Emitting Task -> ItemBoxDone without closing
     SubmitItemFormDone(Result<(), String>), // Closes or Display error
 
     SetStatusMessage(StatusMessage),

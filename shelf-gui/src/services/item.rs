@@ -1,8 +1,7 @@
-use std::sync::Arc;
 use sqlx::{FromRow, SqlitePool};
+use std::sync::Arc;
 
 use crate::constants::{FAVOURITES_GROUP_ID, RECENT_GROUP_ID, RECENT_ITEMS_LIMIT};
-
 
 #[derive(Debug, Clone, FromRow)]
 pub struct ItemRow {
@@ -139,13 +138,12 @@ pub async fn load_items_for_recents(
 }
 
 async fn load_tags(pool: Arc<SqlitePool>, item_id: i32) -> Result<Vec<String>, String> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT name FROM tags WHERE item_id = ? ORDER BY name",
-    )
-    .bind(item_id)
-    .fetch_all(&*pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    let rows: Vec<(String,)> =
+        sqlx::query_as("SELECT name FROM tags WHERE item_id = ? ORDER BY name")
+            .bind(item_id)
+            .fetch_all(&*pool)
+            .await
+            .map_err(|e| e.to_string())?;
 
     Ok(rows.into_iter().map(|(n,)| n).collect())
 }
@@ -160,7 +158,8 @@ pub async fn create_item(
     description: String,
     tags: Vec<String>,
 ) -> Result<i32, String> {
-    let (item_type, name, content, description, tags) = validate_fields(item_type, name, content, description, tags)?;
+    let (item_type, name, content, description, tags) =
+        validate_fields(item_type, name, content, description, tags)?;
 
     // Insert item
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
@@ -184,14 +183,12 @@ pub async fn create_item(
     let item_id = result.last_insert_rowid() as i32;
 
     for tag in tags {
-        sqlx::query(
-            "INSERT OR IGNORE INTO tags (item_id, name) VALUES (?, ?)",
-        )
-        .bind(item_id)
-        .bind(tag)
-        .execute(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+        sqlx::query("INSERT OR IGNORE INTO tags (item_id, name) VALUES (?, ?)")
+            .bind(item_id)
+            .bind(tag)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
     }
 
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -208,7 +205,8 @@ pub async fn update_item(
     description: String,
     tags: Vec<String>,
 ) -> Result<(), String> {
-    let (_, name, content, description, tags) = validate_fields(item_type, name, content, description, tags)?;
+    let (_, name, content, description, tags) =
+        validate_fields(item_type, name, content, description, tags)?;
 
     // Update item
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
@@ -237,14 +235,12 @@ pub async fn update_item(
 
     // Reinsert tags
     for tag in tags {
-        sqlx::query(
-            "INSERT OR IGNORE INTO tags (item_id, name) VALUES (?, ?)",
-        )
-        .bind(id)
-        .bind(&tag)
-        .execute(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+        sqlx::query("INSERT OR IGNORE INTO tags (item_id, name) VALUES (?, ?)")
+            .bind(id)
+            .bind(&tag)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
     }
 
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -267,13 +263,11 @@ pub async fn update_item_favourite(
 }
 
 pub async fn update_item_used(pool: Arc<SqlitePool>, id: i32) -> Result<(), String> {
-    sqlx::query(
-        "UPDATE items SET last_used_at = datetime('now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(&*pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    sqlx::query("UPDATE items SET last_used_at = datetime('now') WHERE id = ?")
+        .bind(id)
+        .execute(&*pool)
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -304,7 +298,12 @@ fn validate_fields(
     };
     let content = content.trim().to_string();
     let description = description.trim().to_string();
-    let tags = tags.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).map(|t| t.to_string()).collect::<Vec<_>>();
+    let tags = tags
+        .iter()
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.to_string())
+        .collect::<Vec<_>>();
 
     // Item type
     if item_type != "command" && item_type != "script" {
@@ -314,12 +313,14 @@ fn validate_fields(
     // Script name
     if item_type == "script" {
         match &name {
-            Some(name) => if name.is_empty() {
-                return Err("Name is required".into());
-            } else if name.len() > 100 {
-                return Err("Name is too long (max 100 chars)".into());
+            Some(name) => {
+                if name.is_empty() {
+                    return Err("Name is required".into());
+                } else if name.len() > 100 {
+                    return Err("Name is too long (max 100 chars)".into());
+                }
             }
-            None => return Err("Name is required".into())
+            None => return Err("Name is required".into()),
         }
     }
 

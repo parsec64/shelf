@@ -1,13 +1,12 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::str::FromStr;
+use std::sync::Arc;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 
+use crate::constants::{DB_FILE_NAME, MIGRATOR};
 use crate::data::ensure_data_dir;
 use crate::utils::logger::{log_debug, log_info};
-use crate::constants::{DB_FILE_NAME, MIGRATOR};
-
 
 // Creates the pool, runs migrations and seeds the default groups
 // Returns an Arc so it can be shared cheaply

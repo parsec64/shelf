@@ -4,10 +4,9 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::constants::{SETTINGS, SETTINGS_FILE_NAME};
 use crate::data::ensure_data_dir;
 use crate::utils::logger::{log_debug, log_info, log_warn};
-use crate::constants::{SETTINGS_FILE_NAME, SETTINGS};
-
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "snake_case")]
@@ -74,22 +73,28 @@ pub fn load_settings() -> Result<SettingsInfo, String> {
                 Ok(settings) => {
                     log_debug("Loaded settings from disk");
                     settings
-                },
+                }
                 Err(e) => {
                     let _ = fs::rename(&path, path.with_extension("json.bak")); // old file
-                    log_warn(&format!("Failed to parse settings from json, using default: {}", e));
+                    log_warn(&format!(
+                        "Failed to parse settings from json, using default: {}",
+                        e
+                    ));
                     write_default_settings()?
                 }
             },
             Err(e) => {
-                log_warn(&format!("Failed to read settings json, using default: {}", e));
+                log_warn(&format!(
+                    "Failed to read settings json, using default: {}",
+                    e
+                ));
                 write_default_settings()?
             }
         },
         false => {
             log_warn("Failed to read settings from disk, using default");
             write_default_settings()?
-        },
+        }
     };
 
     // save cache
@@ -98,7 +103,6 @@ pub fn load_settings() -> Result<SettingsInfo, String> {
 
     Ok(settings)
 }
-
 
 fn settings_path() -> Result<PathBuf, String> {
     Ok(ensure_data_dir()?.join(SETTINGS_FILE_NAME))
@@ -146,9 +150,12 @@ mod tests {
     fn legacy_settings_preserve_preferences_and_drop_removed_fields_on_save() {
         let json = r#"{"theme":"light","screen":"dashboard","text_size":"large","shell":"bash","terminal":"gnome","run_mode":"reuse_session","keep_open":false}"#;
         let settings: SettingsInfo = serde_json::from_str(json).unwrap();
-        assert_eq!(serde_json::to_value(settings).unwrap(), serde_json::json!({
-            "theme": "light", "screen": "dashboard", "text_size": "large",
-            "shell": "bash", "terminal": "gnome"
-        }));
+        assert_eq!(
+            serde_json::to_value(settings).unwrap(),
+            serde_json::json!({
+                "theme": "light", "screen": "dashboard", "text_size": "large",
+                "shell": "bash", "terminal": "gnome"
+            })
+        );
     }
 }

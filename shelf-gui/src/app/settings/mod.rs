@@ -1,10 +1,9 @@
-mod settings;
 mod navigator;
 mod setting_list;
+mod settings;
 
 use crate::components::status_bar::StatusMessage;
 use crate::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
-
 
 #[derive(Debug)]
 pub struct Settings {

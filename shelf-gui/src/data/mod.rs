@@ -1,11 +1,10 @@
 pub mod db;
 pub mod settings;
 
-use std::{fs, path::PathBuf};
 use directories::BaseDirs;
+use std::{fs, path::PathBuf};
 
-use crate::constants::{DATA_DIR_PATH, DATA_DIR_NAME};
-
+use crate::constants::{DATA_DIR_NAME, DATA_DIR_PATH};
 
 // Returns the data directory for the application
 pub fn ensure_data_dir() -> Result<PathBuf, String> {
@@ -32,8 +31,7 @@ pub fn ensure_data_dir() -> Result<PathBuf, String> {
 
     // Create data directory if it does not exist
     if !data_dir.exists() {
-        fs::create_dir(&data_dir)
-            .map_err(|_| "Failed to create data directory".to_string())?;
+        fs::create_dir(&data_dir).map_err(|_| "Failed to create data directory".to_string())?;
     }
 
     DATA_DIR_PATH.set(PathBuf::from(data_dir.clone())).ok();

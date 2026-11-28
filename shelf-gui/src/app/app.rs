@@ -1,17 +1,16 @@
 use iced::theme::Palette;
 use iced::{Element, Task, Theme, color};
 
-use super::{App, AppMessage};
-use super::home::Home;
 use super::dashboard::Dashboard;
+use super::home::Home;
 use super::settings::Settings;
-use crate::data::settings::{AppScreen, AppTheme};
-use crate::data::db::init_db;
-use crate::components::loading_screen::loading_screen_view;
+use super::{App, AppMessage};
 use crate::components::error_screen::error_screen_view;
-use crate::utils::logger::{log_debug, log_error};
+use crate::components::loading_screen::loading_screen_view;
 use crate::constants::APP_NAME;
-
+use crate::data::db::init_db;
+use crate::data::settings::{AppScreen, AppTheme};
+use crate::utils::logger::{log_debug, log_error};
 
 impl App<'static> {
     pub fn new() -> (Self, Task<AppMessage>) {
@@ -32,7 +31,6 @@ impl App<'static> {
 
                 init_error: None,
             },
-
             Task::perform(init_db(), AppMessage::PoolLoaded),
         )
     }
@@ -44,18 +42,33 @@ impl App<'static> {
 
         match self.screen {
             AppScreen::Home => match &self.home {
-                Some(home) => home.view(&self.text_size).map(|m| AppMessage::HomeMessage(m)),
+                Some(home) => home
+                    .view(&self.text_size)
+                    .map(|m| AppMessage::HomeMessage(m)),
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Dashboard => match &self.dashboard {
-                Some(dashboard) => dashboard.view(self.title, &self.theme, &self.text_size, &self.shell, &self.terminal)
+                Some(dashboard) => dashboard
+                    .view(
+                        self.title,
+                        &self.theme,
+                        &self.text_size,
+                        &self.shell,
+                        &self.terminal,
+                    )
                     .map(AppMessage::DashboardMessage),
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Settings => match &self.settings {
-                Some(settings) => settings.view(
-                    &self.theme, &self.default_screen, &self.text_size, &self.shell, &self.terminal,
-                ).map(AppMessage::SettingsMessage),
+                Some(settings) => settings
+                    .view(
+                        &self.theme,
+                        &self.default_screen,
+                        &self.text_size,
+                        &self.shell,
+                        &self.terminal,
+                    )
+                    .map(AppMessage::SettingsMessage),
                 None => loading_screen_view(&self.text_size),
             },
         }
@@ -67,18 +80,22 @@ impl App<'static> {
                 Ok(pool) => {
                     log_debug("Database pool loaded successfully");
                     Task::done(AppMessage::LoadApp(pool))
-                },
+                }
                 Err(e) => {
                     log_error(&e);
                     self.init_error = Some(e);
                     Task::none()
-                },
+                }
             },
             AppMessage::LoadApp(pool) => {
                 let (home, home_task) = Home::new();
                 self.home = Some(home);
 
-                let directory = self.session_manager.as_ref().map(|manager| manager.directory().to_owned()).map_err(Clone::clone);
+                let directory = self
+                    .session_manager
+                    .as_ref()
+                    .map(|manager| manager.directory().to_owned())
+                    .map_err(Clone::clone);
                 let (dashboard, dashboard_task) = Dashboard::new(pool, directory);
                 self.dashboard = Some(dashboard);
 
@@ -90,20 +107,31 @@ impl App<'static> {
                     dashboard_task.map(|m| AppMessage::DashboardMessage(m)),
                     settings_task.map(|m| AppMessage::SettingsMessage(m)),
                 ])
-            },
+            }
             AppMessage::HomeMessage(home_m) => match &mut self.home {
-                Some(home) => home.update(home_m, &mut self.screen).map(|m| AppMessage::HomeMessage(m)),
+                Some(home) => home
+                    .update(home_m, &mut self.screen)
+                    .map(|m| AppMessage::HomeMessage(m)),
                 None => Task::none(),
             },
             AppMessage::DashboardMessage(dashboard_m) => match &mut self.dashboard {
-                Some(dashboard) => dashboard.update(dashboard_m, &mut self.screen, &mut self.theme).map(|m| AppMessage::DashboardMessage(m)),
+                Some(dashboard) => dashboard
+                    .update(dashboard_m, &mut self.screen, &mut self.theme)
+                    .map(|m| AppMessage::DashboardMessage(m)),
                 None => Task::none(),
             },
             AppMessage::SettingsMessage(settings_m) => match &mut self.settings {
-                Some(settings) => settings.update(
-                    settings_m, &mut self.screen, &mut self.theme, &mut self.default_screen,
-                    &mut self.text_size, &mut self.shell, &mut self.terminal,
-                ).map(AppMessage::SettingsMessage),
+                Some(settings) => settings
+                    .update(
+                        settings_m,
+                        &mut self.screen,
+                        &mut self.theme,
+                        &mut self.default_screen,
+                        &mut self.text_size,
+                        &mut self.shell,
+                        &mut self.terminal,
+                    )
+                    .map(AppMessage::SettingsMessage),
                 None => Task::none(),
             },
         }
@@ -113,7 +141,7 @@ impl App<'static> {
         match self.screen {
             AppScreen::Home => self.title.to_string(),
             AppScreen::Dashboard => format!("{} - Dashboard", self.title),
-            AppScreen::Settings => format!("{} - Settings", self.title)
+            AppScreen::Settings => format!("{} - Settings", self.title),
         }
     }
 
@@ -140,7 +168,7 @@ impl App<'static> {
                     warning: color!(0xFFB86C),
                     danger: color!(0xFF5555),
                 },
-            }
+            },
         )
     }
 }

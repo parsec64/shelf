@@ -3,11 +3,12 @@ use iced::{Border, Element, Length, Task, Theme};
 
 use super::{Settings, SettingsMessage};
 use crate::components::status_bar::{StatusMessage, StatusType, status_bar_view};
-use crate::data::ensure_data_dir;
-use crate::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize, load_settings, save_setting};
-use crate::utils::logger::log_error;
 use crate::constants::APP_VERSION;
-
+use crate::data::ensure_data_dir;
+use crate::data::settings::{
+    AppScreen, AppTheme, ShellKind, TerminalKind, TextSize, load_settings, save_setting,
+};
+use crate::utils::logger::log_error;
 
 impl Settings {
     pub fn new() -> (Self, Task<SettingsMessage>) {
@@ -17,7 +18,6 @@ impl Settings {
                 version: String::new(),
                 status_message: StatusMessage::default(),
             },
-
             Task::done(SettingsMessage::LoadSettings),
         )
     }
@@ -30,38 +30,34 @@ impl Settings {
         shell: &ShellKind,
         terminal: &TerminalKind,
     ) -> Element<'_, SettingsMessage> {
-        container(
-            column![
-                // Navigator
-                self.navigator_view(text_size),
-
-                // Setting list
-                container(
-                    center_x(
-                        scrollable(
-                            self.setting_list_view(theme, default_screen, text_size, shell, terminal)
-                        )
-                    )
-                )
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(|theme: &Theme| container::Style {
-                    border: Border {
-                        color: theme.palette().primary,
-                        width: 0.5,
-                        ..Default::default()
-                    },
+        container(column![
+            // Navigator
+            self.navigator_view(text_size),
+            // Setting list
+            container(center_x(scrollable(self.setting_list_view(
+                theme,
+                default_screen,
+                text_size,
+                shell,
+                terminal
+            ))))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(|theme: &Theme| container::Style {
+                border: Border {
+                    color: theme.palette().primary,
+                    width: 0.5,
                     ..Default::default()
-                }),
-
-                // Status bar
-                status_bar_view(
-                    &self.status_message,
-                    SettingsMessage::SetStatusMessage(StatusMessage::default()),
-                    text_size,
-                ),
-            ]
-        )
+                },
+                ..Default::default()
+            }),
+            // Status bar
+            status_bar_view(
+                &self.status_message,
+                SettingsMessage::SetStatusMessage(StatusMessage::default()),
+                text_size,
+            ),
+        ])
         .style(|theme: &Theme| container::Style {
             border: Border {
                 color: theme.palette().primary,
@@ -101,15 +97,15 @@ impl Settings {
                             }
                         };
                         self.version = format!("Version {}", APP_VERSION);
-                    },
+                    }
                     Err(e) => log_error(&e),
                 }
                 return Task::none();
-            },
+            }
             SettingsMessage::SetScreen(scrn) => {
                 *screen = scrn;
                 return Task::none();
-            },
+            }
             SettingsMessage::OpenDataDir => {
                 let handle = std::process::Command::new("xdg-open") // ISSUE: Implement executor
                     .arg(&self.data_dir)
@@ -119,19 +115,28 @@ impl Settings {
                     Ok(_) => Task::none(),
                     Err(e) => {
                         log_error(&e.to_string());
-                        Task::done(SettingsMessage::SetStatusMessage(StatusMessage::new(Some(e.to_string()), StatusType::Error)))
+                        Task::done(SettingsMessage::SetStatusMessage(StatusMessage::new(
+                            Some(e.to_string()),
+                            StatusType::Error,
+                        )))
                     }
                 };
-            },
+            }
             SettingsMessage::SetStatusMessage(m) => {
                 self.status_message = m;
                 return Task::none();
-            },
+            }
             SettingsMessage::SetThemeSetting(value) => save_setting(theme, value, |s| &mut s.theme),
-            SettingsMessage::SetScreenSetting(value) => save_setting(default_screen, value, |s| &mut s.screen),
-            SettingsMessage::SetTextSize(value) => save_setting(text_size, value, |s| &mut s.text_size),
+            SettingsMessage::SetScreenSetting(value) => {
+                save_setting(default_screen, value, |s| &mut s.screen)
+            }
+            SettingsMessage::SetTextSize(value) => {
+                save_setting(text_size, value, |s| &mut s.text_size)
+            }
             SettingsMessage::SetShell(value) => save_setting(shell, value, |s| &mut s.shell),
-            SettingsMessage::SetTerminal(value) => save_setting(terminal, value, |s| &mut s.terminal),
+            SettingsMessage::SetTerminal(value) => {
+                save_setting(terminal, value, |s| &mut s.terminal)
+            }
         };
         if let Err(error) = result {
             log_error(&error);

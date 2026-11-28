@@ -3,7 +3,8 @@ use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let owned = std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--parent-pipe"));
+    let owned =
+        std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--parent-pipe"));
     let discovery = Discovery::acquire()?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let endpoint = discovery.publish(listener.local_addr()?)?;

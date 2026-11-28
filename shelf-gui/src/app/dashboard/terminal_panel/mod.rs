@@ -3,11 +3,10 @@
 
 mod terminal_panel;
 
-use shelf_session::{ClientId, ClientMessage, ExecutionId, ServerMessage, Terminal};
-use tokio::sync::mpsc as tokio_mpsc;
-use std::path::PathBuf;
 use crate::data::settings::{ShellKind, TerminalKind};
-
+use shelf_session::{ClientId, ClientMessage, ExecutionId, ServerMessage, Terminal};
+use std::path::PathBuf;
+use tokio::sync::mpsc as tokio_mpsc;
 
 #[derive(Debug)]
 pub struct TerminalPanel {
@@ -35,14 +34,13 @@ pub enum TerminalCreationMessage {
 enum TerminalPending {
     Execute {
         terminal_id: ClientId,
-        item_id: i32
+        item_id: i32,
     },
     Stop {
         terminal_id: ClientId,
-        execution_id: ExecutionId
+        execution_id: ExecutionId,
     },
 }
-
 
 #[derive(Debug, Clone)]
 pub enum TerminalPanelMessage {

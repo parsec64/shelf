@@ -1,8 +1,7 @@
-use std::sync::Arc;
 use sqlx::{FromRow, SqlitePool};
+use std::sync::Arc;
 
 use crate::constants::{DEFAULT_GROUP_ID, FAVOURITES_GROUP_ID, RECENT_GROUP_ID};
-
 
 #[derive(Debug, Clone, FromRow)]
 pub struct GroupRow {
@@ -11,7 +10,6 @@ pub struct GroupRow {
     pub description: String,
     pub item_count: i32,
 }
-
 
 pub async fn load_groups(pool: Arc<SqlitePool>) -> Result<Vec<GroupRow>, String> {
     // Load regular groups
@@ -33,20 +31,18 @@ pub async fn load_groups(pool: Arc<SqlitePool>) -> Result<Vec<GroupRow>, String>
     // Create special groups
 
     // Recent item count
-    let recent_count: i32 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM items WHERE last_used_at IS NOT NULL",
-    )
-    .fetch_one(&*pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    let recent_count: i32 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM items WHERE last_used_at IS NOT NULL")
+            .fetch_one(&*pool)
+            .await
+            .map_err(|e| e.to_string())?;
 
     // Favourite item count
-    let favourite_count: i32 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM items WHERE is_favourite = 1",
-    )
-    .fetch_one(&*pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    let favourite_count: i32 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM items WHERE is_favourite = 1")
+            .fetch_one(&*pool)
+            .await
+            .map_err(|e| e.to_string())?;
 
     let mut out = Vec::with_capacity(rows.len() + 2);
 
@@ -140,10 +136,7 @@ pub async fn delete_group(pool: Arc<SqlitePool>, id: i32) -> Result<(), String> 
     Ok(())
 }
 
-fn validate_fields(
-    name: String,
-    description: String,
-) -> Result<(String, String), String> {
+fn validate_fields(name: String, description: String) -> Result<(String, String), String> {
     let name = name.trim().to_string();
     let description = description.trim().to_string();
 

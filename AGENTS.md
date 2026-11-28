@@ -28,6 +28,8 @@ Do not change:
 
 Unless the requested functionality specifically requires it.
 
+Do not use doc comments for commenting. Use line comments or block comments.
+
 ## 3. Bug fixes
 
 Prefer identifying root cause and fix it instead of patching the symptoms.
