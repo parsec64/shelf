@@ -1,32 +1,26 @@
 # Shelf terminal integration — prototype v0.1
 
-Shelf can send a command to a manually started CLI terminal. Output stays in
-that terminal emulator; the GUI only shows terminal selection and execution status.
-Saved dashboard commands use the selected managed terminal. Library, search,
-editing, grouping, favourites, and navigation remain unchanged.
+Each running Shelf GUI starts its own session manager. A terminal opened from one
+dashboard belongs to that instance for its lifetime.
 
 ## Run
 
-Use stable Rust and Linux with Bash. Start the manager in one terminal:
+Build all three binaries into the same directory and start the GUI:
 
 ```bash
-cargo run -p shelf-session
+cargo build --workspace
+cargo run -p shelf-gui
 ```
 
-In another terminal, from the directory in which commands should run:
+On Linux with GNOME Terminal and Bash, click **+** to the right of the terminal
+status icon. Enter a name and press Enter or click the return icon. Click **×**
+to cancel. When the emulator opens, the panel restores **+**. If the launcher
+reports an error, the name stays available for retry.
 
-```bash
-cargo run --manifest-path /absolute/path/to/shelf/Cargo.toml -p shelf-cli -- --name Development
-```
-
-Start Shelf with `cargo run -p shelf-gui`. Open the dashboard, select Development
-in the terminal panel, and click Run on a saved command (for example,
-`cargo --version`). Output appears in the CLI terminal. A green Phosphor circle
-means Idle; a red pause icon terminates the current command when clicked.
-Starting/Stopping show a busy icon and keep Run disabled. This control terminates
-commands; it does not suspend or resume them.
-The panel automatically reconnects if the manager starts later or restarts.
-Restart CLI instances after a manager restart.
+Select the terminal and click Run on a saved item. Output appears in its terminal
+window. The green circle indicates Idle. Click the red pause icon to terminate
+the running command. Closing Shelf disconnects its terminals and ends their
+active commands. Other Shelf instances and standalone managers keep running.
 
 You can also type commands at the CLI prompt. Enter submits; Backspace edits;
 Ctrl-C cancels an input line or interrupts a running foreground program;
@@ -55,13 +49,8 @@ buttons. Saved-card Run uses the selected managed terminal regardless of the ter
   bytes, polls child status, and propagates terminal dimensions. ANSI sequences
   are preserved. Output does not travel over TCP or accumulate in memory.
 - **shelf-gui** adds a small panel below the existing dashboard. A background
-  connection receives pushed snapshots; an iced subscription delivers them to
-  the UI every 100 ms. Socket I/O does not block the GUI. Run is disabled while
-  disconnected, busy, or waiting for a reservation response. Stop is available
-  through the red pause icon while Running. Starting and Stopping remain busy.
-  Last-exit information is in the status icon tooltip; errors appear below the
-  selector. The parent App routes dashboard Run to this same connection and
-  selection; the dashboard does not own a TCP client.
+  connection receives snapshots through an iced task. The dashboard owns the
+  terminal selection and Run/Stop controls. App owns the manager process.
 
 ## State and lifecycle
 
@@ -98,7 +87,8 @@ The listener binds to `127.0.0.1:0`. Discovery contains the assigned address and
 a random 64-character token. Every connection must supply that token in Hello.
 Tokens are not printed in logs or passed on command lines.
 
-Discovery is stored in `$XDG_RUNTIME_DIR/shelf`, or `$HOME/.shelf-terminal` when
+Each GUI uses a fresh private directory and passes its path to its manager and CLI.
+Standalone discovery uses `$XDG_RUNTIME_DIR/shelf`, or `$HOME/.shelf-terminal` when
 XDG_RUNTIME_DIR is unset. `SHELF_RUNTIME_DIR` overrides this for isolated tests
 or development; use the same value in all three processes. The directory must
 be owned by the current user with mode 0700, and files with mode 0600. Unsafe
@@ -125,7 +115,7 @@ This is not a sandbox for commands.
 
 ## Limits
 
-- Linux and Bash only; CLI terminals are started manually.
+- The dashboard launcher currently supports GNOME Terminal and Bash on Linux.
 - Each command starts a fresh Bash process. `cd`, exported variables, aliases,
   shell functions, and shell options do **not** persist across commands. The
   launch directory and inherited CLI environment are used each time.

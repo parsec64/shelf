@@ -59,8 +59,11 @@ fn private_file(path: &Path, create: bool) -> anyhow::Result<File> {
     Ok(file)
 }
 pub fn load() -> anyhow::Result<Endpoint> {
-    let dir = directory()?;
-    check_private(&dir, true)
+    load_from(&directory()?)
+}
+
+pub fn load_from(dir: &Path) -> anyhow::Result<Endpoint> {
+    check_private(dir, true)
         .context("Start shelf-session first (private discovery directory unavailable)")?;
     let mut data = String::new();
     let path = dir.join("endpoint.json");

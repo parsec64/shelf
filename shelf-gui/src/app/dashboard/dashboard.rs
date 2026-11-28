@@ -9,7 +9,7 @@ use crate::app::dashboard::item_editor::ItemEditor;
 use crate::app::dashboard::search_result::SearchResult;
 use super::terminal_panel::TerminalPanel;
 use crate::components::status_bar::{StatusMessage, StatusType, status_bar_view};
-use crate::data::settings::{AppScreen, AppTheme, TextSize};
+use crate::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
 use crate::services::item::{ItemRow, create_item, delete_item, load_items_for_group, update_item, update_item_favourite, update_item_used};
 use crate::services::group::{GroupRow, create_group, delete_group, load_groups, update_group};
 use crate::services::search::{SearchRow, search_items};
@@ -18,8 +18,8 @@ use crate::utils::logger::log_error;
 
 
 impl Dashboard {
-    pub fn new(pool: Arc<SqlitePool>) -> (Self, Task<DashboardMessage>) {
-        let (terminal_panel, terminal_panel_task) = TerminalPanel::new();
+    pub fn new(pool: Arc<SqlitePool>, directory: Result<std::path::PathBuf, String>) -> (Self, Task<DashboardMessage>) {
+        let (terminal_panel, terminal_panel_task) = TerminalPanel::new(directory);
 
         (
             Self {
@@ -48,7 +48,7 @@ impl Dashboard {
         )
     }
 
-    pub fn view(&self, title: &'static str, theme: &AppTheme, text_size: &TextSize) -> Element<'_, DashboardMessage> {
+    pub fn view(&self, title: &'static str, theme: &AppTheme, text_size: &TextSize, shell: &ShellKind, terminal: &TerminalKind) -> Element<'_, DashboardMessage> {
         stack![
             // Dashboard content
             column![
@@ -70,7 +70,7 @@ impl Dashboard {
                 ],
 
                 // Terminal
-                self.terminal_panel.view(text_size).map(DashboardMessage::Terminal),
+                self.terminal_panel.view(text_size, shell, terminal),
 
                 // Status bar
                 status_bar_view(
@@ -291,18 +291,22 @@ impl Dashboard {
                 }
                 Task::none()
             },
+            DashboardMessage::Terminal(message) => match self.terminal_panel.update(message) {
+                Some(message) => Task::done(message),
+                None => Task::none(),
+            },
+            DashboardMessage::TerminalCreation(message) => self.terminal_panel.update_creation(message),
             DashboardMessage::RunItem(id) => {
-                let Some(item) = self.item_list.iter().find(|item| item.id == id) else {
-                    return Task::done(DashboardMessage::RunItemDone(id, Err("Saved command is no longer available".into())));
+                let item = match self.item_list.iter().find(|item| item.id == id) {
+                    Some(item) => item,
+                    None => {
+                        return Task::done(DashboardMessage::RunItemDone(id, Err("Saved command is no longer available".into())));
+                    }
                 };
                 match self.terminal_panel.execute(item.content.clone(), id) {
                     Ok(()) => Task::none(), // Usage is recorded only after ExecutionAccepted.
                     Err(error) => Task::done(DashboardMessage::RunItemDone(id, Err(error))),
                 }
-            },
-            DashboardMessage::Terminal(message) => match self.terminal_panel.update(message) {
-                Some(message) => Task::done(message),
-                None => Task::none(),
             },
             DashboardMessage::RunItemDone(id, result) => match result {
                 Ok(()) => {

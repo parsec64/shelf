@@ -5,20 +5,34 @@ mod terminal_panel;
 
 use shelf_session::{ClientId, ClientMessage, ExecutionId, ServerMessage, Terminal};
 use tokio::sync::mpsc as tokio_mpsc;
+use std::path::PathBuf;
+use crate::data::settings::{ShellKind, TerminalKind};
 
 
 #[derive(Debug)]
 pub struct TerminalPanel {
+    directory: Option<PathBuf>,
+    new_name: Option<String>,
+    opening: bool,
     terminals: Vec<Terminal>,
     selected: Option<ClientId>,
     connected: bool,
-    pending: Option<Pending>,
+    pending: Option<TerminalPending>,
     error: Option<String>,
     requests: tokio_mpsc::Sender<ClientMessage>,
 }
 
+#[derive(Debug, Clone)]
+pub enum TerminalCreationMessage {
+    Begin,
+    NameChanged(String),
+    Cancel,
+    Open(ShellKind, TerminalKind),
+    Opened(Result<(), String>),
+}
+
 #[derive(Debug)]
-enum Pending {
+enum TerminalPending {
     Execute {
         terminal_id: ClientId,
         item_id: i32
@@ -31,7 +45,7 @@ enum Pending {
 
 
 #[derive(Debug, Clone)]
-pub enum Message {
+pub enum TerminalPanelMessage {
     Selected(Terminal),
     Stop,
     Connected,

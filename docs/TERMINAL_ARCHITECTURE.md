@@ -10,13 +10,26 @@ This document describes the implementation, not features planned for later.
 | `shelf-session` | authenticated TCP server, client registry, execution reservations | terminal output, child shell |
 | `shelf-cli` | fake prompt, PTY, child Bash, keyboard forwarding, live output | GUI widgets, global registry |
 
-An existing terminal emulator runs `shelf-cli`. The CLI prints child PTY output **directly to that terminal's stdout**. It is not routed through `shelf-session`.
+## Decision: one manager per Shelf instance
+
+A **Shelf instance** is one running GUI process. Its **session manager** is the
+child process that registers its **managed terminals**, each a named interactive
+`shelf-cli` process. Terminal names are display labels; UUIDs identify clients.
+
+The GUI creates a private directory and launches its manager with a parent-owned
+pipe. Only that directory is used for GUI discovery. Opening a terminal passes
+the directory explicitly to the CLI inside the emulator. Two Shelf instances
+can use identical terminal names and still have independent registries.
+
+The manager exits when its parent pipe closes, including when the GUI process
+exits unexpectedly. Its CLIs detect the lost connection and terminate active
+commands. The standalone manager retains its existing manual lifecycle.
 
 ## Code reading order
 
 1. `shelf-session/src/lib.rs`: the protocol's types and messages.
 2. `shelf-session/src/server.rs`: register clients, reserve idle terminals, route Run/Stop, broadcast snapshots.
-3. `shelf-gui/src/app/terminal.rs`: shared selection, Run/Stop availability, acceptance tracking, background connection worker.
+3. `shelf-gui/src/app/dashboard/terminal_panel/terminal_panel.rs`: terminal creation, selection, Run/Stop and connection updates.
 4. `shelf-cli/src/main.rs`: coordinates CLI events and the active execution.
 5. `shelf-cli/src/execution.rs`: PTY, Bash child, raw output streaming, resizing and termination.
 6. `shelf-cli/src/network.rs`: TCP connection and message bridge.
@@ -27,7 +40,7 @@ An existing terminal emulator runs `shelf-cli`. The CLI prints child PTY output 
 ## A GUI-initiated command
 
 ```text
-dashboard Run -> App -> TerminalPanel
+dashboard Run -> TerminalPanel
 shelf-gui --Execute--> shelf-session --Execute--> shelf-cli
                       reserves window             spawns bash -c in PTY
 shelf-gui <--ExecutionAccepted--+ (records usage)
@@ -46,8 +59,8 @@ When the user types at the CLI prompt, the CLI sends the *same Execute request* 
 
 ## Dashboard selection and usage
 
-App owns the only TerminalPanel and selected-client value. Dashboard Run emits
-an item ID; App reads its saved content and delegates to TerminalPanel. The panel
+Dashboard owns the TerminalPanel and selected-client value. Dashboard Run looks up
+the saved content by item ID and delegates to TerminalPanel. The panel
 shows connected clients (including busy ones), a green idle circle, a red pause
 termination button while Running, or a disabled busy/disconnected indicator.
 There is no separate command input or Run button in the panel. Dashboard Run
@@ -66,8 +79,6 @@ another connected client or clears its selection.
 - Commands run in **separate Bash processes**: `cd`, `export`, aliases, and shell state do not persist between commands.
 - The CLI currently supports Bash on Linux; it uses Linux/POSIX system calls.
 - The manager tracks **Shelf-managed** clients, not arbitrary external terminal windows.
-- There is no automatic terminal-window launching/detection in the new managed panel.
-- Saved-item dashboard Run goes through App to the selected managed terminal. The old `services/runner.rs` is no longer called by the dashboard; legacy terminal-launch settings do not affect managed execution.
 - Stop currently uses forceful process termination. A graceful stop policy would be a behavior change, not a code-organization refactor.
 
 ## Safety-related design not to remove casually

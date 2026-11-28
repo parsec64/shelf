@@ -41,7 +41,8 @@ Built with **Rust**
 ```bash
 git clone https://github.com/alien5516788/shelf.git shelf
 cd shelf
-cargo run
+cargo build --workspace
+cargo run -p shelf-gui
 ```
 
 Requirements:
@@ -71,13 +72,16 @@ Data and config:
 
 ## Terminal integration prototype
 
-Start `cargo run -p shelf-session`, then run
-`cargo run -p shelf-cli -- --name Development` in another terminal.
+Shelf starts a private session manager for each running GUI instance. In the
+dashboard terminal panel, click **+**, enter a name such as `Development`,
+and press Enter to open a CLI in GNOME Terminal. **×** cancels creation.
 Select that client in the dashboard terminal panel, then Run a saved command.
 The green circle indicates Idle; the red pause icon terminates the running
 command. Output stays in its terminal window. Direct CLI commands also work.
 
-See [architecture, security, setup, tests, and limitations](docs/terminal-integration.md).
+Closing Shelf shuts down its manager and disconnects its CLI windows, ending any
+commands still running in them. Other Shelf instances keep their own terminals.
+See the [terminal integration guide](docs/TERMINAL_INTEGRATION.md).
 Each execution uses a fresh Bash process; directory and environment changes do
 not persist. Disconnected sessions disappear automatically.
 
@@ -92,7 +96,7 @@ Settings are stored in `~/.shelf/settings.json`:
   "theme": "dark",
   "text_size": "normal",
   "shell": "bash",
-  "terminal": "kitty",
+  "terminal": "gnome",
   "screen": "dashboard"
 }
 ```

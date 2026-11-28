@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+tempfile = "3"
 shelf-session = { path = "../shelf-session" }
 directories = "6.0.0"
 dotenv = "0.15.0"

@@ -12,7 +12,7 @@ use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use item_editor::{ItemEditor, Dialog};
-use terminal_panel::TerminalPanel;
+use terminal_panel::{TerminalPanel, TerminalPanelMessage, TerminalCreationMessage};
 use crate::app::dashboard::search_result::SearchResult;
 use crate::components::status_bar::StatusMessage;
 use crate::data::settings::AppScreen;
@@ -82,7 +82,6 @@ pub enum ItemType {
 
 #[derive(Debug, Clone)]
 pub enum DashboardMessage {
-    Terminal(terminal_panel::Message),
     LoadDashboard,
     SetGroupList(Result<Vec<GroupRow>, String>),
     SetGroupSelected(GroupInfo),
@@ -110,6 +109,9 @@ pub enum DashboardMessage {
     HighlightItem(i32),
     CopyItemContent(i32),
     CopyItemContentDone(i32),
+
+    Terminal(TerminalPanelMessage),
+    TerminalCreation(TerminalCreationMessage),
     RunItem(i32),
     RunItemDone(i32, Result<(), String>),
 

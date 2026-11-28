@@ -10,6 +10,7 @@ use home::{Home, HomeMessage};
 use dashboard::{Dashboard, DashboardMessage};
 use settings::{Settings, SettingsMessage};
 use super::data::settings::{AppScreen, AppTheme, ShellKind, TerminalKind, TextSize};
+use crate::services::session::SessionManager;
 
 
 #[derive(Debug)]
@@ -21,6 +22,7 @@ pub struct App<'a: 'static> {
     default_screen: AppScreen,
     shell: ShellKind,
     terminal: TerminalKind,
+    session_manager: Result<SessionManager, String>,
 
     home: Option<Home>,
     dashboard: Option<Dashboard>,

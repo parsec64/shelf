@@ -148,7 +148,7 @@ mod tests {
         let settings: SettingsInfo = serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_value(settings).unwrap(), serde_json::json!({
             "theme": "light", "screen": "dashboard", "text_size": "large",
-            "shell": "bash", "terminal": "kitty"
+            "shell": "bash", "terminal": "gnome"
         }));
     }
 }

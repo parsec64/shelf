@@ -24,6 +24,7 @@ impl App<'static> {
                 default_screen: Default::default(),
                 shell: Default::default(),
                 terminal: Default::default(),
+                session_manager: crate::services::session::SessionManager::start(),
 
                 home: None,
                 dashboard: None,
@@ -47,7 +48,7 @@ impl App<'static> {
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Dashboard => match &self.dashboard {
-                Some(dashboard) => dashboard.view(self.title, &self.theme, &self.text_size)
+                Some(dashboard) => dashboard.view(self.title, &self.theme, &self.text_size, &self.shell, &self.terminal)
                     .map(AppMessage::DashboardMessage),
                 None => loading_screen_view(&self.text_size),
             },
@@ -77,7 +78,8 @@ impl App<'static> {
                 let (home, home_task) = Home::new();
                 self.home = Some(home);
 
-                let (dashboard, dashboard_task) = Dashboard::new(pool);
+                let directory = self.session_manager.as_ref().map(|manager| manager.directory().to_owned()).map_err(Clone::clone);
+                let (dashboard, dashboard_task) = Dashboard::new(pool, directory);
                 self.dashboard = Some(dashboard);
 
                 let (settings, settings_task) = Settings::new();
