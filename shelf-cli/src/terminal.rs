@@ -3,6 +3,14 @@
 use portable_pty::PtySize;
 use std::io::{self, Write};
 
+// Use the emulator's foreground palette so Shelf follows the active terminal profile.
+pub(crate) mod color {
+    pub(crate) const ACCENT: &str = "\x1b[36m";
+    pub(crate) const SUCCESS: &str = "\x1b[32m";
+    pub(crate) const ERROR: &str = "\x1b[31m";
+    pub(crate) const DEFAULT: &str = "\x1b[39m";
+}
+
 // Remember which alternate-screen mode the child entered so cleanup can leave that mode.
 #[derive(Default)]
 pub(crate) struct AlternateScreen {

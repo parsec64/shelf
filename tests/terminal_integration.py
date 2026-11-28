@@ -174,6 +174,9 @@ def main():
             h.run('cargo --version')
             h.finished()
             assert b'cargo 1.' in h.output
+            assert b'\x1b[36m[Shelf]\x1b[39m cargo --version' in h.output
+            assert b'\x1b[32m[exit: 0]\x1b[39m' in h.output
+            assert b'[Development] $ \x1b[39m' in h.output
             print('PASS remote cargo execution and idle completion', flush=True)
             h.run("printf 'out-%04d\\n' {1..1600}; printf 'err-%s' final >&2")
             output = h.until(b'[Development] $ ')
@@ -208,6 +211,7 @@ def main():
             h.state('Stopping')
             result = h.finished(code=None)
             assert result['exit_code'] != 0
+            assert f"\x1b[31m[exit: {result['exit_code']}]\x1b[39m".encode() in h.output
             assert h.output.count(b'\x1b[?1049l') == 1
             assert h.output.index(b'\x1b[?1049l') < h.output.index(b'[exit: ')
             assert b'MUST_NOT_RUN' not in h.output

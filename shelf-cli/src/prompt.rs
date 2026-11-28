@@ -1,5 +1,6 @@
 // The Shelf prompt shown between command executions.
 
+use crate::terminal::color;
 use std::{
     env,
     io::{self, Write},
@@ -30,8 +31,16 @@ pub(crate) fn prompt_prefix(name: &str, cwd: &std::path::Path) -> String {
 }
 
 pub(crate) fn draw_prompt(prefix: &str, line: &[u8]) -> io::Result<()> {
-    print!("{prefix}{}", String::from_utf8_lossy(line));
-    io::stdout().flush()
+    let mut output = io::stdout().lock();
+    write_prompt(&mut output, prefix, &String::from_utf8_lossy(line))?;
+    output.flush()
+}
+
+fn write_prompt(output: &mut impl Write, prefix: &str, input: &str) -> io::Result<()> {
+    if !prefix.is_empty() {
+        write!(output, "{}{prefix}{}", color::ACCENT, color::DEFAULT)?;
+    }
+    output.write_all(input.as_bytes())
 }
 
 // A full last column wraps only when the terminal receives the next printable cell.
@@ -81,7 +90,10 @@ pub(crate) fn backspace(
     if rows_up > 0 {
         write!(output, "\x1b[{rows_up}A")?;
     }
-    write!(output, "\x1b[J{}", &displayed[visible_start..])
+    write!(output, "\x1b[J")?;
+    let visible_prefix = &prefix[visible_start.min(prefix.len())..];
+    let visible_input = &displayed[visible_start.max(prefix.len())..];
+    write_prompt(output, visible_prefix, visible_input)
 }
 
 #[cfg(test)]
@@ -98,7 +110,9 @@ mod tests {
         let fresh_screen = |line: &[u8]| {
             let mut terminal = vt100::Parser::new(size.rows, size.cols, 0);
             terminal.process(history.as_bytes());
+            terminal.process(color::ACCENT.as_bytes());
             terminal.process(prefix.as_bytes());
+            terminal.process(color::DEFAULT.as_bytes());
             terminal.process(line);
             terminal
         };
@@ -111,6 +125,10 @@ mod tests {
             assert_eq!(line, &input.as_bytes()[..keep]);
             let expected = fresh_screen(&line);
             assert_eq!(terminal.screen().contents(), expected.screen().contents());
+            assert_eq!(
+                terminal.screen().contents_formatted(),
+                expected.screen().contents_formatted()
+            );
             assert_eq!(
                 terminal.screen().cursor_position(),
                 expected.screen().cursor_position()

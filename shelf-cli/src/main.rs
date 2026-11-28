@@ -18,7 +18,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use terminal::RawTerminal;
+use terminal::{RawTerminal, color};
 
 fn main() -> anyhow::Result<()> {
     let mut args = env::args().skip(1);
@@ -57,7 +57,17 @@ fn main() -> anyhow::Result<()> {
         signal_hook::flag::register(signal, quit.clone())?;
     }
 
-    println!("Shelf Terminal Client\n\nWindow: {name}\nShell: bash\n");
+    println!(
+        r#"{accent}  __  __     __________
+ |  ||  |   | >_       |   S H E L F
+ |  ||  |   |__________|   terminal client
+ |__||__|      _|__|_
+========================{reset}
+ Window: {name}  /  Shell: bash
+"#,
+        accent = color::ACCENT,
+        reset = color::DEFAULT,
+    );
     let raw_terminal = RawTerminal::new()?;
 
     // Declared after the terminal guard so children are killed before restoration.
@@ -84,7 +94,9 @@ fn main() -> anyhow::Result<()> {
                     );
                     awaiting_reservation = false;
                     print!(
-                        "\r\n[Shelf] {}\r\n",
+                        "\r\n{}[Shelf]{} {}\r\n",
+                        color::ACCENT,
+                        color::DEFAULT,
                         command
                             .chars()
                             .filter(|c| !c.is_control())
@@ -99,7 +111,11 @@ fn main() -> anyhow::Result<()> {
                         }
                         Err(error) => {
                             let error = execution_error_message(&error);
-                            eprint!("Could not start command: {error}\r\n");
+                            eprint!(
+                                "{}Could not start command:{} {error}\r\n",
+                                color::ERROR,
+                                color::DEFAULT
+                            );
                             connection.send(ClientMessage::Finished {
                                 outcome: Outcome {
                                     execution_id,
@@ -120,7 +136,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 ServerMessage::Error { message } => {
                     awaiting_reservation = false;
-                    eprint!("\r\nShelf: {message}\r\n");
+                    eprint!("\r\n{}Shelf:{} {message}\r\n", color::ERROR, color::DEFAULT);
                     if active_execution.is_none() {
                         draw_prompt(&prefix, &line)?;
                     }
@@ -142,11 +158,17 @@ fn main() -> anyhow::Result<()> {
                 // Restore terminal modes even when a program failed or was stopped.
                 raw_terminal.restore();
                 raw_terminal.enable()?;
+                let status_color = if exit_code == Some(0) {
+                    color::SUCCESS
+                } else {
+                    color::ERROR
+                };
                 print!(
-                    "\x1b[0m\x1b[?25h\r\n[exit: {}]\r\n",
+                    "\x1b[0m\x1b[?25h\r\n{status_color}[exit: {}]{}\r\n",
                     exit_code
                         .map(|c| c.to_string())
-                        .unwrap_or_else(|| "failed".into())
+                        .unwrap_or_else(|| "failed".into()),
+                    color::DEFAULT
                 );
                 connection.send(ClientMessage::Finished {
                     outcome: Outcome {
