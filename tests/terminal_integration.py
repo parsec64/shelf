@@ -160,6 +160,17 @@ def main():
             print('PASS private discovery and single-manager lock', flush=True)
             h.launch_cli()
             print('PASS real CLI registration and GUI-protocol discovery', flush=True)
+            h.output = b''
+            os.write(h.master, b'  clear  \r')
+            h.until(b'\x1b[2J\x1b[3J\x1b[H')
+            h.until(b'[Development] $ ')
+            send(h.gui, {'type': 'List'})
+            event = receive(h.gui)
+            assert event['type'] == 'Snapshot'
+            terminal, = event['terminals']
+            assert terminal['id'] == h.id and terminal['state'] == 'Idle'
+            assert terminal['last_result'] is None
+            print('PASS local clear erases screen and scrollback and redraws the idle prompt', flush=True)
             h.run('cargo --version')
             h.finished()
             assert b'cargo 1.' in h.output

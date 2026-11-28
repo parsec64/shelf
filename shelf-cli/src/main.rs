@@ -214,6 +214,12 @@ fn main() -> anyhow::Result<()> {
                                 quit.store(true, Ordering::SeqCst);
                                 break;
                             }
+                            if command.trim() == "clear" {
+                                // Erase the screen and scrollback, then home the cursor.
+                                print!("\x1b[2J\x1b[3J\x1b[H");
+                                prompt(&name, &cwd, &line)?;
+                                break;
+                            }
                             if !command.trim().is_empty() {
                                 network.send(ClientMessage::Execute {
                                     terminal_id: id,
