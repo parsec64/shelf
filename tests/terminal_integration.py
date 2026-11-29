@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Linux end-to-end tests using the real manager, CLI, outer PTY and Bash.
 Run after: cargo build -p shelf-session -p shelf-cli
+Set SHELF_TEST_BINARY to a built shelf executable to test a single-file installation.
 No third-party Python dependencies. All discovery and process state is isolated.
 """
 import errno
@@ -11,6 +12,7 @@ from pathlib import Path
 import pty
 import select
 import shlex
+import shutil
 import signal
 import socket
 import struct
@@ -43,9 +45,21 @@ def receive(sock):
 class Harness:
     def __init__(self, directory):
         self.directory = Path(directory)
+        binary = os.environ.get('SHELF_TEST_BINARY')
+        if binary:
+            install = self.directory / 'Shelf installation'
+            install.mkdir()
+            shelf = shutil.copy2(binary, install / 'shelf')
+            self.manager_command = [shelf, 'session']
+            self.cli_command = [shelf, 'terminal']
+        else:
+            self.manager_command = [ROOT / 'target/debug/shelf-session']
+            self.cli_command = [ROOT / 'target/debug/shelf-cli']
         self.env = dict(os.environ, SHELF_RUNTIME_DIR=str(self.directory / 'runtime'), TERM='xterm-256color', LC_ALL='C')
         self.log = open(self.directory / 'manager.log', 'wb')
-        self.manager = subprocess.Popen([ROOT / 'target/debug/shelf-session'], env=self.env, stdout=self.log, stderr=self.log)
+        self.manager = subprocess.Popen(self.manager_command + (['--parent-pipe'] if binary else []),
+                                        stdin=subprocess.PIPE if binary else None,
+                                        env=self.env, stdout=self.log, stderr=self.log)
         self.cli = None
         self.gui = None
         self.master = self.slave = None
@@ -68,11 +82,11 @@ class Harness:
         self.master, self.slave = pty.openpty()
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 80, 0, 0))
         self.original = termios.tcgetattr(self.slave)
-        command = [ROOT / 'target/debug/shelf-cli', '--name', 'Development']
+        command = [*self.cli_command, '--name', 'Development']
         if parent_shell:
             command = ['bash', '--noprofile', '--norc', '-c',
-                       '"$1" --name Development; status=$?; printf "PARENT_SHELL_RESUMED\\n"; exit "$status"',
-                       'shelf-test', str(ROOT / 'target/debug/shelf-cli')]
+                       '"$@"; status=$?; printf "PARENT_SHELL_RESUMED\\n"; exit "$status"',
+                       'shelf-test', *command]
         self.cli = subprocess.Popen(command,
                                     cwd=ROOT, env=self.env, stdin=self.slave, stdout=self.slave,
                                     stderr=self.slave, start_new_session=True)
@@ -154,7 +168,7 @@ def main():
             runtime = h.directory / 'runtime'
             assert runtime.stat().st_mode & 0o777 == 0o700
             assert (runtime / 'endpoint.json').stat().st_mode & 0o777 == 0o600
-            duplicate = subprocess.run([ROOT / 'target/debug/shelf-session'], env=h.env, capture_output=True, timeout=5)
+            duplicate = subprocess.run(h.manager_command, env=h.env, capture_output=True, timeout=5)
             assert duplicate.returncode != 0 and b'already running' in duplicate.stderr
             assert json.loads((runtime / 'endpoint.json').read_text()) == h.endpoint
             print('PASS private discovery and single-manager lock', flush=True)
@@ -283,7 +297,10 @@ def main():
             h.output = b''
             h.launch_cli()
             h.run('sleep 30')
-            h.manager.terminate()
+            if h.manager.stdin:
+                h.manager.stdin.close()
+            else:
+                h.manager.terminate()
             h.manager.wait(timeout=5)
             h.cli.wait(timeout=5)
             assert h.cli.returncode != 0

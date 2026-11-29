@@ -3446,6 +3446,7 @@ dependencies = [
 name = "shelf-gui"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "directories",
  "dotenv",
  "iced",
@@ -3453,6 +3454,7 @@ dependencies = [
  "iced_phosphor",
  "serde",
  "serde_json",
+ "shelf-cli",
  "shelf-session",
  "sqlx",
  "tempfile",

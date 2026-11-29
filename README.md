@@ -43,9 +43,13 @@ A local shelf for the commands you keep reaching for
 ```bash
 git clone https://github.com/alien5516788/shelf.git shelf
 cd shelf
-cargo build --workspace
-cargo run
+cargo run --locked
 ```
+
+For distribution, build with `cargo build --release --locked -p shelf-gui --bin shelf`
+and ship `target/release/shelf`. Running `shelf` opens the GUI. It launches the same
+executable with `session --parent-pipe` for its private manager and
+`terminal --name NAME` inside the terminal emulator.
 
 Requirements:
 

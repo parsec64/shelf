@@ -1,5 +1,6 @@
 //! Shared, bounded wire protocol and private endpoint discovery for Shelf.
 pub mod discovery;
+pub mod manager;
 pub mod server;
 
 use serde::{Deserialize, Serialize};

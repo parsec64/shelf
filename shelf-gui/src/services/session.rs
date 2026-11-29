@@ -12,20 +12,6 @@ pub struct SessionManager {
     child: Child,
 }
 
-fn companion(name: &str) -> Result<PathBuf, String> {
-    let path = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .with_file_name(name);
-    if path.is_file() {
-        Ok(path)
-    } else {
-        Err(format!(
-            "Missing {}. Build or install all three Shelf binaries together.",
-            path.display()
-        ))
-    }
-}
-
 impl SessionManager {
     pub fn start() -> Result<Self, String> {
         let directory = tempfile::Builder::new()
@@ -33,8 +19,8 @@ impl SessionManager {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir()
             .map_err(|e| format!("Could not create a private session directory: {e}"))?;
-        let child = Command::new(companion("shelf-session")?)
-            .arg("--parent-pipe")
+        let child = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+            .args(["session", "--parent-pipe"])
             .env("SHELF_RUNTIME_DIR", directory.path())
             .stdin(Stdio::piped())
             .spawn()
@@ -63,14 +49,14 @@ pub async fn open_terminal(
     let emulator = match (terminal, shell) {
         (TerminalKind::Gnome, ShellKind::Bash) => "gnome-terminal",
     };
-    let cli = companion("shelf-cli")?;
+    let shelf = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut runtime = OsString::from("SHELF_RUNTIME_DIR=");
     runtime.push(directory);
     let output = tokio::process::Command::new(emulator)
         .args(["--window", "--", "/usr/bin/env"])
         .arg(runtime)
-        .arg(cli)
-        .arg("--name")
+        .arg(shelf)
+        .args(["terminal", "--name"])
         .arg(name)
         .output()
         .await

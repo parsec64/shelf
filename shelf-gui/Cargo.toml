@@ -4,7 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "shelf"
+path = "src/main.rs"
+
 [dependencies]
+anyhow.workspace = true
+shelf-cli = { path = "../shelf-cli" }
 tempfile = "3"
 shelf-session = { path = "../shelf-session" }
 directories = "6.0.0"
