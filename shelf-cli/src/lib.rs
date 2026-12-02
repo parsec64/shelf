@@ -88,6 +88,10 @@ pub fn run(name: String) -> anyhow::Result<()> {
                         active_execution.is_none(),
                         "Manager sent overlapping executions"
                     );
+                    // Enter already moved the cursor below a locally submitted command.
+                    if !awaiting_reservation {
+                        print!("\r\n");
+                    }
                     awaiting_reservation = false;
                     terminal::set_bracketed_paste(false)?;
                     active_execution = start_execution(&connection, execution_id, &command, &cwd)?;
@@ -272,7 +276,7 @@ fn start_execution(
     cwd: &std::path::Path,
 ) -> anyhow::Result<Option<Execution>> {
     print!(
-        "\r\n{}[Shelf]{} {}\r\n",
+        "{}[Shelf]{} {}\r\n",
         color::ACCENT,
         color::DEFAULT,
         command

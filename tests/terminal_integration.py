@@ -188,7 +188,8 @@ def main():
             h.run('cargo --version')
             h.finished()
             assert b'cargo 1.' in h.output
-            assert b'\x1b[36m[Shelf]\x1b[39m cargo --version' in h.output
+            header = h.output.replace(b'\x1b[?2004l', b'')
+            assert header.startswith(b'\r\n\x1b[36m[Shelf]\x1b[39m cargo --version')
             assert b'\x1b[32m[exit: 0]\x1b[39m' in h.output
             assert b'[Development] $ \x1b[39m' in h.output
             print('PASS remote cargo execution and idle completion', flush=True)
@@ -236,6 +237,8 @@ def main():
             h.state('Running')
             h.finished()
             assert b'\r\nDIRECT_OK\r\n' in h.output
+            header = h.output.replace(b'\x1b[?2004l', b'')
+            assert b'printf "DIRECT_OK\\n"\r\n\x1b[36m[Shelf]' in header
             print('PASS direct keyboard command uses manager lifecycle', flush=True)
             h.output = b''
             os.write(h.master, b'echo FIRST\necho SECOND\necho PAR')
