@@ -12,7 +12,6 @@ use crate::utils::formatting::clamp_name;
 
 impl Dashboard {
     pub fn sidebar_view(&self, text_size: &TextSize) -> Element<'_, DashboardMessage> {
-        let text_size = text_size;
         container(column![
             // Collapse side bar
             row![
@@ -36,7 +35,6 @@ impl Dashboard {
                         .size(font_size(20.0, text_size))
                         .style(|theme| text::Style {
                             color: Some(theme.palette().success),
-                            ..Default::default()
                         }),
                     text(match self.sidebar_open {
                         true => "Group",
@@ -45,7 +43,6 @@ impl Dashboard {
                     .size(font_size(16.0, text_size))
                     .style(|theme: &Theme| text::Style {
                         color: Some(theme.palette().success),
-                        ..Default::default()
                     }),
                 ]
                 .align_y(Alignment::Center)
@@ -126,7 +123,6 @@ impl Dashboard {
                                     .size(font_size(15.0, text_size))
                                     .style(|theme: &Theme| text::Style {
                                         color: Some(theme.palette().text),
-                                        ..Default::default()
                                     }),
                                 space().width(Length::Fill),
                                 // Item count, Delete
@@ -152,7 +148,6 @@ impl Dashboard {
                                         text(item_count).size(font_size(15.0, text_size)).style(
                                             |theme: &Theme| text::Style {
                                                 color: Some(theme.palette().primary),
-                                                ..Default::default()
                                             }
                                         )
                                     ),

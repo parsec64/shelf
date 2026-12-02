@@ -46,8 +46,7 @@ impl Dashboard {
                 .height(Length::Fill), // ISSUE: Invisible container length prevents the modal click detection
                 DashboardMessage::ClearSearchResult,
                 0.2,
-            )
-            .into(),
+            ),
 
             None => space().into(),
         }
@@ -74,7 +73,6 @@ impl Dashboard {
                     .size(font_size(16.0, text_size))
                     .style(|theme: &Theme| text::Style {
                         color: Some(theme.palette().primary),
-                        ..Default::default()
                     }),
                 text(name)
                     .size(font_size(15.0, text_size))
@@ -84,14 +82,12 @@ impl Dashboard {
                     .size(font_size(14.0, text_size))
                     .style(|theme: &Theme| text::Style {
                         color: Some(theme.palette().primary),
-                        ..Default::default()
                     }),
                 text(group_name)
                     .size(font_size(13.0, text_size))
                     .wrapping(Wrapping::None)
                     .style(|theme: &Theme| text::Style {
                         color: Some(theme.palette().text.scale_alpha(0.5)),
-                        ..Default::default()
                     }),
             ]
             .padding([6, 10])

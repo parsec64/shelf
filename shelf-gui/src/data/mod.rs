@@ -34,6 +34,6 @@ pub fn ensure_data_dir() -> Result<PathBuf, String> {
         fs::create_dir(&data_dir).map_err(|_| "Failed to create data directory".to_string())?;
     }
 
-    DATA_DIR_PATH.set(PathBuf::from(data_dir.clone())).ok();
+    DATA_DIR_PATH.set(data_dir.clone()).ok();
     Ok(data_dir)
 }

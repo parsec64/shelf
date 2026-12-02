@@ -44,7 +44,6 @@ pub fn status_bar_view<'a, Message: Clone + 'a>(
                     .size(font_size(14.0, text_size))
                     .style(|theme: &Theme| text::Style {
                         color: Some(accent_color(status, &theme.palette())),
-                        ..Default::default()
                     }),
                 space().width(Length::Fill),
                 button(center(regular::x_circle().size(font_size(17.0, text_size))))
@@ -62,7 +61,6 @@ pub fn status_bar_view<'a, Message: Clone + 'a>(
                 .size(font_size(14.0, text_size))
                 .style(|theme: &Theme| text::Style {
                     color: Some(accent_color(&StatusType::None, &theme.palette())),
-                    ..Default::default()
                 })
         ],
     })

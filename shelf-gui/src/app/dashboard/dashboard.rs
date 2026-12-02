@@ -42,8 +42,8 @@ impl Dashboard {
                 sidebar_open: true,
                 group_description_open: false,
                 status_message: StatusMessage::default(),
-                terminal_panel: terminal_panel,
-                pool: pool,
+                terminal_panel,
+                pool,
             },
             Task::batch([
                 Task::done(DashboardMessage::LoadDashboard),
@@ -176,7 +176,7 @@ impl Dashboard {
                     "" => Task::none(),
                     _ => Task::perform(
                         search_items(pool, self.search_query.clone(), 50),
-                        |result| DashboardMessage::SetSearchResult(result),
+                        DashboardMessage::SetSearchResult,
                     ),
                 }
             }
@@ -447,43 +447,19 @@ impl Dashboard {
                 Task::none()
             }
             DashboardMessage::SetItemEditorName(name) => {
-                match &mut self.item_editor {
-                    Some(editor) => match &mut editor.name {
-                        Some(n) => *n = name,
-                        None => (),
-                    },
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor && let Some(n) = &mut editor.name { *n = name }
                 Task::none()
             }
             DashboardMessage::SetItemEditorContent(action) => {
-                match &mut self.item_editor {
-                    Some(editor) => match &mut editor.content {
-                        Some(content) => content.perform(action),
-                        None => (),
-                    },
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor && let Some(content) = &mut editor.content { content.perform(action) }
                 Task::none()
             }
             DashboardMessage::SetItemEditorDescription(action) => {
-                match &mut self.item_editor {
-                    Some(editor) => match &mut editor.description {
-                        Some(description) => description.perform(action),
-                        None => (),
-                    },
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor && let Some(description) = &mut editor.description { description.perform(action) }
                 Task::none()
             }
             DashboardMessage::SetItemEditorTag(t) => {
-                match &mut self.item_editor {
-                    Some(editor) => match &mut editor.tag {
-                        Some(tag) => *tag = t,
-                        None => (),
-                    },
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor && let Some(tag) = &mut editor.tag { *tag = t }
                 Task::none()
             }
             DashboardMessage::AddToItemEditorTags => {
@@ -506,7 +482,7 @@ impl Dashboard {
 
                     if let Some(tags) = &mut editor.tags {
                         // Skip duplicates
-                        if !tags.iter().any(|t| *t == pending) {
+                        if !tags.contains(&pending) {
                             tags.push(pending);
                         }
                         if let Some(tag) = &mut editor.tag {
@@ -518,22 +494,11 @@ impl Dashboard {
                 Task::none()
             }
             DashboardMessage::RemoveFromItemEditorTags(index) => {
-                match &mut self.item_editor {
-                    Some(editor) => match &mut editor.tags {
-                        Some(tags) => {
-                            tags.remove(index);
-                        }
-                        None => (),
-                    },
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor && let Some(tags) = &mut editor.tags { tags.remove(index); }
                 Task::none()
             }
             DashboardMessage::SetItemEditorError(error) => {
-                match &mut self.item_editor {
-                    Some(editor) => editor.error = Some(error),
-                    None => (),
-                }
+                if let Some(editor) = &mut self.item_editor { editor.error = Some(error) }
                 Task::none()
             }
             DashboardMessage::CloseItemEditor => {
@@ -760,15 +725,12 @@ impl Dashboard {
                 name: item.name,
                 content: item.content,
                 description: item.description,
-                is_favourite: match item.is_favourite {
-                    0 => false,
-                    _ => true,
-                },
+                is_favourite: !matches!(item.is_favourite, 0),
                 last_used_at: item
                     .last_used_at
                     .as_ref()
                     .and_then(|s| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").ok()),
-                tags: tags,
+                tags,
 
                 hovered: false,
                 highlighted: false,

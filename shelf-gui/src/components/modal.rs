@@ -24,5 +24,4 @@ pub fn modal_view<'a, Message: Clone + 'a>(
         )
         .on_press(on_blur),
     )
-    .into()
 }

@@ -26,7 +26,6 @@ impl Settings {
                     .style(|theme: &Theme| {
                         text::Style {
                             color: Some(theme.palette().text),
-                            ..Default::default()
                         }
                     }),
             ]

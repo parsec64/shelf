@@ -398,8 +398,7 @@ impl TerminalPanel {
                 execution_id,
             }) => {
                 if matches!(self.pending, Some(TerminalPending::Execute { terminal_id: id, .. }) if id == terminal_id)
-                {
-                    if let Some(TerminalPending::Execute { item_id, .. }) = self.pending.take() {
+                    && let Some(TerminalPending::Execute { item_id, .. }) = self.pending.take() {
                         if let Some(terminal) = self
                             .terminals
                             .iter_mut()
@@ -410,7 +409,6 @@ impl TerminalPanel {
                         }
                         return Some(DashboardMessage::RunItemDone(item_id, Ok(())));
                     }
-                }
             }
             TerminalPanelMessage::Received(ServerMessage::StopAccepted {
                 terminal_id,

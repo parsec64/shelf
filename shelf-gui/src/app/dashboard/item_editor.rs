@@ -65,7 +65,6 @@ impl Dashboard {
                         .size(font_size(18.0, text_size))
                         .style(|theme: &Theme| text::Style {
                             color: Some(Self::accent_color(&editor.dialog, &theme.palette())),
-                            ..Default::default()
                         }),
                         // Error message
                         container(
@@ -76,7 +75,6 @@ impl Dashboard {
                             .size(font_size(15.0, text_size))
                             .style(|theme: &Theme| text::Style {
                                 color: Some(theme.palette().danger),
-                                ..Default::default()
                             })
                         )
                         .padding(5),
@@ -106,7 +104,7 @@ impl Dashboard {
                                         },
                                         name,
                                         &false,
-                                        |name| DashboardMessage::SetItemEditorName(name),
+                                        DashboardMessage::SetItemEditorName,
                                         text_size
                                     ),
                                     None => space().into(),
@@ -117,7 +115,7 @@ impl Dashboard {
                                         content,
                                         true,
                                         &false,
-                                        |action| DashboardMessage::SetItemEditorContent(action),
+                                        DashboardMessage::SetItemEditorContent,
                                         text_size
                                     ),
                                     None => space().into(),
@@ -128,7 +126,7 @@ impl Dashboard {
                                         description,
                                         false,
                                         &false,
-                                        |action| DashboardMessage::SetItemEditorDescription(action),
+                                        DashboardMessage::SetItemEditorDescription,
                                         text_size
                                     ),
                                     None => space().into(),
@@ -136,11 +134,11 @@ impl Dashboard {
                                 match &editor.tags {
                                     Some(tags) => Self::tag_input_view(
                                         tags,
-                                        &editor.tag.as_deref().unwrap_or(""),
+                                        editor.tag.as_deref().unwrap_or(""),
                                         &false,
-                                        |tag| DashboardMessage::SetItemEditorTag(tag),
+                                        DashboardMessage::SetItemEditorTag,
                                         DashboardMessage::AddToItemEditorTags,
-                                        |index| DashboardMessage::RemoveFromItemEditorTags(index),
+                                        DashboardMessage::RemoveFromItemEditorTags,
                                         text_size
                                     ),
                                     None => space().into(),
@@ -171,7 +169,6 @@ impl Dashboard {
                                 text("Confirm").size(font_size(16.0, text_size)).style(|_| {
                                     text::Style {
                                         color: Some(color!(0x27374D)),
-                                        ..Default::default()
                                     }
                                 })
                             ))
@@ -219,8 +216,7 @@ impl Dashboard {
                 }),
                 DashboardMessage::CloseItemEditor,
                 0.4,
-            )
-            .into(),
+            ),
 
             None => space().into(),
         }
@@ -398,7 +394,6 @@ impl Dashboard {
                             color: theme.palette().primary,
                             width: 1.0,
                             radius: 5.0.into(),
-                            ..Default::default()
                         },
                         ..Default::default()
                     }),

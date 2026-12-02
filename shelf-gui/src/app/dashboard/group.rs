@@ -121,13 +121,11 @@ impl Dashboard {
                                     regular::plus().size(font_size(20.0, text_size)).style(
                                         |theme| text::Style {
                                             color: Some(theme.palette().success),
-                                            ..Default::default()
                                         }
                                     ),
                                     text("Command").size(font_size(16.0, text_size)).style(
                                         |theme: &Theme| text::Style {
                                             color: Some(theme.palette().success),
-                                            ..Default::default()
                                         }
                                     ),
                                 ]
@@ -151,13 +149,11 @@ impl Dashboard {
                                     regular::plus().size(font_size(20.0, text_size)).style(
                                         |theme| text::Style {
                                             color: Some(theme.palette().success),
-                                            ..Default::default()
                                         }
                                     ),
                                     text("Script").size(font_size(16.0, text_size)).style(
                                         |theme: &Theme| text::Style {
                                             color: Some(theme.palette().success),
-                                            ..Default::default()
                                         }
                                     ),
                                 ]
@@ -335,7 +331,6 @@ impl Dashboard {
                             .size(font_size(15.0, text_size))
                             .style(|theme: &Theme| text::Style {
                                 color: Some(theme.palette().text),
-                                ..Default::default()
                             }),
                             space().width(Length::Fill),
                         ]
@@ -358,12 +353,10 @@ impl Dashboard {
                                 .size(font_size(15.0, text_size))
                                 .style(|theme: &Theme| text::Style {
                                     color: Some(theme.palette().primary.scale_alpha(0.5)),
-                                    ..Default::default()
                                 }),
                             _ => text(description).size(font_size(15.0, text_size)).style(
                                 |theme: &Theme| text::Style {
                                     color: Some(theme.palette().primary),
-                                    ..Default::default()
                                 }
                             ),
                         })

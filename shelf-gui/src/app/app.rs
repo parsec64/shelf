@@ -46,7 +46,7 @@ impl App<'static> {
             AppScreen::Home => match &self.home {
                 Some(home) => home
                     .view(&self.text_size)
-                    .map(|m| AppMessage::HomeMessage(m)),
+                    .map(AppMessage::HomeMessage),
                 None => loading_screen_view(&self.text_size),
             },
             AppScreen::Dashboard => match &self.dashboard {
@@ -105,21 +105,21 @@ impl App<'static> {
                 self.settings = Some(settings);
 
                 Task::batch([
-                    home_task.map(|m| AppMessage::HomeMessage(m)),
-                    dashboard_task.map(|m| AppMessage::DashboardMessage(m)),
-                    settings_task.map(|m| AppMessage::SettingsMessage(m)),
+                    home_task.map(AppMessage::HomeMessage),
+                    dashboard_task.map(AppMessage::DashboardMessage),
+                    settings_task.map(AppMessage::SettingsMessage),
                 ])
             }
             AppMessage::HomeMessage(home_m) => match &mut self.home {
                 Some(home) => home
                     .update(home_m, &mut self.screen)
-                    .map(|m| AppMessage::HomeMessage(m)),
+                    .map(AppMessage::HomeMessage),
                 None => Task::none(),
             },
             AppMessage::DashboardMessage(dashboard_m) => match &mut self.dashboard {
                 Some(dashboard) => dashboard
                     .update(dashboard_m, &mut self.screen, &mut self.theme)
-                    .map(|m| AppMessage::DashboardMessage(m)),
+                    .map(AppMessage::DashboardMessage),
                 None => Task::none(),
             },
             AppMessage::SettingsMessage(settings_m) => match &mut self.settings {
