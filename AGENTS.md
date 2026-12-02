@@ -1,11 +1,14 @@
 # Plan Mode
 
-- Make the plan extremely concise. Sacrifice grammar for the sake of concision.
-- At the end of each plan, give me a list of unresolved questions to answer, if any.
+Make the plan extremely concise.
+
+Sacrifice grammar for the sake of concision.
+
+At the end of each plan, give me a list of unresolved questions to answer, if any.
 
 # Shelf Development Instructions
 
-## 1. Scope Control
+## Scope Control
 
 Only modify files directly necessary to complete the requested task.
 
@@ -13,7 +16,7 @@ Do not modify unrelated files. Do not perform unrelated improvements while imple
 
 If additional files become necessary, explain the dependency before modifying them.
 
-## 2. Preserve Existing Code
+## Preserve Existing Code
 
 Respect the existing codebase exactly.
 
@@ -28,27 +31,39 @@ Do not change:
 
 Unless the requested functionality specifically requires it.
 
-Do not use doc comments for commenting. Use line comments or block comments.
+## Comments and Blank Lines
 
-## 3. Bug fixes
+Use line comments or block comments. Do not use doc comments as ordinary code comments.
+
+Write comments to explain non-obvious behavior, design decisions, constraints, and reasoning.
+
+Do not write comments that merely restate what the code does.
+
+Prefer self-explanatory code over explanatory comments.
+
+Use blank lines to separate logically distinct operations. Keep related statements together.
+
+Avoid unnecessary blank lines, redundant comments, and decorative comment banners.
+
+## Bug fixes
 
 Prefer identifying root cause and fix it instead of patching the symptoms.
 
 Unless fixing the root cause requires drastic changes to the code.
 
-## 4. Minimal Changes
+## Minimal Changes
 
 Make the smallest changes necessary to implement the requested behavior. Additional changes are permitted only when directly required for correctness. Do not modify unrelated code for stylistic consistency.
 
-## 5. Unrelated bug finds during another task
+## Unrelated bug finds during another task
 
 Report unrelated bugs in the final response using ISSUE: Description. Do not modify unrelated source files to document them.
 
-## 6. Incomplete features
+## Incomplete features
 
 Report incomplete features in the final response using TODO: Description. Do not modify unrelated source files to document them.
 
-## 7. Testing and validation
+## Testing and validation
 
 Before completing any implementation task, run:
 

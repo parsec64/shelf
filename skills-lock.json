@@ -1,12 +1,33 @@
 {
-  "version": 2,
   "skills": {
-    "grill-with-docs": {
+    "codebase-design": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "source": "mattpocock/skills",
-      "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
-      "sourceType": "github",
+      "sourceType": "github"
+    },
+    "grill-with-docs": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
       "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
-      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "principle-minimize-reader-load": {
+      "commit": "940b566aa2e4443507342e225640a2c7bc4f0377",
+      "computedHash": "3ce5f30b3fd0f468f3942a8ddd4adfa5a95a966fd3f00947cc88a0ffb514b905",
+      "skillPath": "skills/principle-minimize-reader-load/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "research": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "7662666af51f8b1672ed7d88360d4b82656da21bb7b11c49e956eeb3036b85d5",
+      "skillPath": "skills/engineering/research/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
