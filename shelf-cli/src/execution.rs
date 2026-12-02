@@ -11,6 +11,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+enum PtyRead {
+    Closed,
+    Drained,
+    BatchLimit,
+}
+
 pub(crate) struct Execution {
     pub(crate) id: ExecutionId,
     master: Box<dyn MasterPty + Send>,
@@ -109,37 +115,7 @@ impl Execution {
             }
         }
 
-        // Limit each read batch so continuous output still leaves time for Stop and keyboard input.
-        let mut pty_closed = false;
-        let mut output_drained = false;
-        let mut buffer = [0u8; 8192];
-
-        for _ in 0..16 {
-            let count = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
-            if count > 0 {
-                let bytes = &buffer[..count as usize];
-                io::stdout().write_all(bytes)?;
-                self.parser.advance(&mut self.alternate_screen, bytes);
-            } else if count == 0 {
-                pty_closed = true;
-                break;
-            } else {
-                let error = io::Error::last_os_error();
-                // Linux PTYs return EIO exited_at the slave closes.
-                if error.raw_os_error() == Some(libc::EIO) {
-                    pty_closed = true;
-                    break;
-                }
-                if error.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                if error.kind() == io::ErrorKind::WouldBlock {
-                    output_drained = true;
-                    break;
-                }
-                return Err(error.into());
-            }
-        }
+        let read = self.read_output(fd)?;
         io::stdout().flush()?;
 
         if self.child_exit.is_none()
@@ -150,12 +126,46 @@ impl Execution {
         }
 
         // A descendant can hold the slave open after Bash exits. Allow a drained PTY to finish after the grace period.
-        if let Some((code, exited_at)) = self.child_exit
-            && (pty_closed || (output_drained && exited_at.elapsed() > Duration::from_secs(1)))
-        {
-            return Ok(Some(code));
+        let Some((code, exited_at)) = self.child_exit else {
+            return Ok(None);
+        };
+        match read {
+            PtyRead::Closed => Ok(Some(code)),
+            PtyRead::Drained if exited_at.elapsed() > Duration::from_secs(1) => Ok(Some(code)),
+            _ => Ok(None),
         }
-        Ok(None)
+    }
+
+    fn read_output(&mut self, fd: std::os::fd::RawFd) -> io::Result<PtyRead> {
+        // Limit each read batch so continuous output still leaves time for Stop and keyboard input.
+        let mut buffer = [0u8; 8192];
+
+        for _ in 0..16 {
+            let count = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
+            if count > 0 {
+                let bytes = &buffer[..count as usize];
+                io::stdout().write_all(bytes)?;
+                self.parser.advance(&mut self.alternate_screen, bytes);
+                continue;
+            }
+            if count == 0 {
+                return Ok(PtyRead::Closed);
+            }
+
+            let error = io::Error::last_os_error();
+            // Linux PTY masters report EIO when the last slave descriptor closes.
+            if error.raw_os_error() == Some(libc::EIO) {
+                return Ok(PtyRead::Closed);
+            }
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            if error.kind() == io::ErrorKind::WouldBlock {
+                return Ok(PtyRead::Drained);
+            }
+            return Err(error);
+        }
+        Ok(PtyRead::BatchLimit)
     }
 }
 

@@ -1,4 +1,5 @@
-//! Shared, bounded wire protocol and private endpoint discovery for Shelf.
+// Shared, bounded wire protocol and private endpoint discovery for Shelf.
+
 pub mod discovery;
 pub mod manager;
 pub mod server;
@@ -15,28 +16,34 @@ pub const MAX_NAME: usize = 80;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ClientId(pub Uuid);
+
 impl ClientId {
     pub fn new() -> Self {
         Self(Uuid::new_v4())
     }
 }
+
 impl Default for ClientId {
     fn default() -> Self {
         Self::new()
     }
 }
+
 impl fmt::Display for ClientId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
 }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionId(pub Uuid);
+
 impl ExecutionId {
     pub fn new() -> Self {
         Self(Uuid::new_v4())
     }
 }
+
 impl Default for ExecutionId {
     fn default() -> Self {
         Self::new()
@@ -53,17 +60,20 @@ pub enum ExecutionState {
     Failed,
     Disconnected,
 }
+
 impl ExecutionState {
     pub fn is_busy(self) -> bool {
         matches!(self, Self::Starting | Self::Running | Self::Stopping)
     }
 }
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outcome {
     pub execution_id: ExecutionId,
     pub exit_code: Option<u32>,
     pub error: Option<String>,
 }
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Terminal {
     pub id: ClientId,
@@ -74,6 +84,7 @@ pub struct Terminal {
     pub execution_id: Option<ExecutionId>,
     pub last_result: Option<Outcome>,
 }
+
 impl fmt::Display for Terminal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -89,6 +100,7 @@ impl fmt::Display for Terminal {
         )
     }
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
 pub enum Role {
@@ -99,6 +111,7 @@ pub enum Role {
         shell: String,
     },
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum ClientMessage {
@@ -123,6 +136,7 @@ pub enum ClientMessage {
     },
     Unregister,
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum ServerMessage {
@@ -137,7 +151,7 @@ pub enum ServerMessage {
     Stop {
         execution_id: ExecutionId,
     },
-    /// Sent only to the GUI that submitted a successfully reserved command.
+    // Sent only to the GUI that submitted a successfully reserved command.
     ExecutionAccepted {
         terminal_id: ClientId,
         execution_id: ExecutionId,
@@ -165,6 +179,7 @@ pub async fn read_frame<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
     reader.read_exact(&mut bytes).await?;
     serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
+
 pub async fn write_frame<W: AsyncWrite + Unpin, T: Serialize>(
     writer: &mut W,
     value: &T,
@@ -180,6 +195,7 @@ pub async fn write_frame<W: AsyncWrite + Unpin, T: Serialize>(
     writer.write_all(&bytes).await?;
     writer.flush().await
 }
+
 pub fn validate_command(command: &str) -> Result<(), &'static str> {
     if command.trim().is_empty() || command.len() > MAX_COMMAND || command.contains('\0') {
         Err("Command must be nonempty, contain no NUL, and be at most 16384 bytes")
@@ -187,6 +203,7 @@ pub fn validate_command(command: &str) -> Result<(), &'static str> {
         Ok(())
     }
 }
+
 pub async fn connect(endpoint: &discovery::Endpoint, role: Role) -> anyhow::Result<TcpStream> {
     anyhow::ensure!(
         endpoint.address.ip().is_loopback(),
@@ -230,6 +247,7 @@ mod tests {
                 .is_err()
         );
     }
+
     #[tokio::test]
     async fn frames_round_trip_and_remain_separate() {
         let mut bytes = Vec::new();
@@ -247,6 +265,7 @@ mod tests {
             ClientMessage::Unregister
         ));
     }
+
     #[test]
     fn command_limits() {
         assert!(validate_command("echo hello").is_ok());

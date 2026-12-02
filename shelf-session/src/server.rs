@@ -12,14 +12,17 @@ use uuid::Uuid;
 
 // Keeps even a worst-case escaped registry snapshot below MAX_FRAME.
 const MAX_CLIENTS: usize = 32;
+
 #[derive(Clone)]
 struct Peer {
     role: Role,
     sender: mpsc::Sender<ServerMessage>,
     close: Arc<Notify>,
 }
+
 impl Peer {
     fn send(&self, message: ServerMessage) -> bool {
+        // Registry updates hold the shared lock, so a slow peer must never block a broadcast.
         if self.sender.try_send(message).is_err() {
             self.close.notify_one();
             false
@@ -28,23 +31,27 @@ impl Peer {
         }
     }
 }
+
 #[derive(Default)]
 struct Registry {
     peers: HashMap<Uuid, Peer>,
     terminals: HashMap<ClientId, (Terminal, Uuid)>,
 }
+
 impl Registry {
     fn snapshot(&self) -> ServerMessage {
         let mut terminals: Vec<_> = self.terminals.values().map(|(t, _)| t.clone()).collect();
         terminals.sort_by_key(|t| (t.name.clone(), t.id.to_string()));
         ServerMessage::Snapshot { terminals }
     }
+
     fn broadcast(&self) {
         let snapshot = self.snapshot();
         for peer in self.peers.values().filter(|p| matches!(p.role, Role::Gui)) {
             peer.send(snapshot.clone());
         }
     }
+
     fn register(&mut self, connection: Uuid, peer: Peer) -> Result<(), &'static str> {
         if let Role::Terminal { id, name, shell } = &peer.role {
             if name.trim().is_empty()
@@ -77,11 +84,13 @@ impl Registry {
             );
             eprintln!("[INFO] Terminal registered: {name}");
         }
+
         peer.send(ServerMessage::Welcome);
         self.peers.insert(connection, peer);
         self.broadcast();
         Ok(())
     }
+
     fn handle(&mut self, connection: Uuid, message: ClientMessage) -> Result<(), &'static str> {
         let peer = self
             .peers
@@ -91,6 +100,7 @@ impl Registry {
         match message {
             ClientMessage::List => {
                 peer.send(self.snapshot());
+                return Ok(());
             }
             ClientMessage::Execute {
                 terminal_id,
@@ -114,6 +124,7 @@ impl Registry {
                 }
                 let target = self.peers.get(owner).ok_or("Terminal disconnected")?;
                 let execution_id = ExecutionId::new();
+
                 // Reservation and dispatch happen under the same registry lock.
                 terminal.state = ExecutionState::Starting;
                 terminal.execution_id = Some(execution_id);
@@ -131,7 +142,6 @@ impl Registry {
                         execution_id,
                     });
                 }
-                self.broadcast();
             }
             ClientMessage::Stop {
                 terminal_id,
@@ -152,6 +162,7 @@ impl Registry {
                 {
                     return Err("Execution is no longer active");
                 }
+
                 terminal.state = ExecutionState::Stopping;
                 self.peers
                     .get(owner)
@@ -163,7 +174,6 @@ impl Registry {
                         execution_id,
                     });
                 }
-                self.broadcast();
             }
             ClientMessage::Started { execution_id } => {
                 let terminal = self.owned_execution(connection, &peer.role, execution_id)?;
@@ -173,7 +183,6 @@ impl Registry {
                     _ => return Err("Invalid Started transition"),
                 }
                 eprintln!("[INFO] Execution started: {}", execution_id.0);
-                self.broadcast();
             }
             ClientMessage::Finished { outcome } => {
                 if outcome
@@ -183,30 +192,34 @@ impl Registry {
                 {
                     return Err("Invalid execution error");
                 }
-                let terminal =
-                    self.owned_execution(connection, &peer.role, outcome.execution_id)?;
+                let execution_id = outcome.execution_id;
+                let exit_code = outcome.exit_code;
+                let terminal = self.owned_execution(connection, &peer.role, execution_id)?;
                 if !terminal.state.is_busy() {
                     return Err("Invalid Finished transition");
                 }
+
+                // Publish the outcome while its execution ID is still visible to observers.
                 terminal.state = if outcome.error.is_some() {
                     ExecutionState::Failed
                 } else {
                     ExecutionState::Finished
                 };
-                terminal.last_result = Some(outcome.clone());
+                terminal.last_result = Some(outcome);
                 self.broadcast();
-                let terminal =
-                    self.owned_execution(connection, &peer.role, outcome.execution_id)?;
+
+                let terminal = self.owned_execution(connection, &peer.role, execution_id)?;
                 terminal.state = ExecutionState::Idle;
                 terminal.execution_id = None;
-                eprintln!("[INFO] Execution finished: {:?}", outcome.exit_code);
-                self.broadcast();
+                eprintln!("[INFO] Execution finished: {:?}", exit_code);
             }
             ClientMessage::Hello { .. } => return Err("Already authenticated"),
             ClientMessage::Unregister => return Err("Unregister must close the connection"),
         }
+        self.broadcast();
         Ok(())
     }
+
     fn owned_execution(
         &mut self,
         connection: Uuid,
@@ -228,6 +241,7 @@ impl Registry {
         }
         Ok(terminal)
     }
+
     fn disconnect(&mut self, connection: Uuid) {
         self.peers.remove(&connection);
         self.terminals.retain(|_, (terminal, owner)| {
@@ -235,8 +249,6 @@ impl Registry {
                 return true;
             }
             // Removal is not completion: never emit Finished/Idle for a lost CLI.
-            terminal.connected = false;
-            terminal.state = ExecutionState::Disconnected;
             eprintln!(
                 "[INFO] Terminal disconnected: {} (execution outcome unknown: {:?})",
                 terminal.name, terminal.execution_id
@@ -247,7 +259,7 @@ impl Registry {
     }
 }
 
-/// Runs until cancelled by the executable (or the test harness).
+// Runs until cancelled by the executable (or the test harness).
 pub async fn serve(listener: TcpListener, token: String) -> anyhow::Result<()> {
     anyhow::ensure!(
         listener.local_addr()?.ip().is_loopback(),
@@ -273,6 +285,15 @@ pub async fn serve(listener: TcpListener, token: String) -> anyhow::Result<()> {
         });
     }
 }
+
+// A rejected client gets a brief chance to read the reason before disconnection.
+async fn send_rejection(writer: &mut (impl tokio::io::AsyncWrite + Unpin), reason: &str) {
+    let message = ServerMessage::Error {
+        message: reason.into(),
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(1), write_frame(writer, &message)).await;
+}
+
 async fn connection(
     mut stream: TcpStream,
     token: String,
@@ -287,19 +308,11 @@ async fn connection(
             role,
         } if token == supplied => role,
         _ => {
-            let _ = tokio::time::timeout(
-                Duration::from_secs(1),
-                write_frame(
-                    &mut stream,
-                    &ServerMessage::Error {
-                        message: "Authentication failed".into(),
-                    },
-                ),
-            )
-            .await;
+            send_rejection(&mut stream, "Authentication failed").await;
             anyhow::bail!("Authentication failed");
         }
     };
+
     let (mut reader, mut writer) = stream.into_split();
     let (sender, mut receiver) = mpsc::channel(128);
     let close = Arc::new(Notify::new());
@@ -311,18 +324,10 @@ async fn connection(
     let connection = Uuid::new_v4();
     let registered = registry.lock().unwrap().register(connection, peer.clone());
     if let Err(error) = registered {
-        let _ = tokio::time::timeout(
-            Duration::from_secs(1),
-            write_frame(
-                &mut writer,
-                &ServerMessage::Error {
-                    message: error.into(),
-                },
-            ),
-        )
-        .await;
+        send_rejection(&mut writer, error).await;
         anyhow::bail!("{error}");
     }
+
     let writer_close = close.clone();
     let writer_task = tokio::spawn(async move {
         while let Some(message) = receiver.recv().await {
@@ -336,20 +341,22 @@ async fn connection(
         }
         writer_close.notify_one();
     });
+
     loop {
         let message = tokio::select! {
             _ = close.notified() => break,
-            message = read_frame::<_, ClientMessage>(&mut reader) => match message { Ok(message) => message, Err(_) => break },
+            message = read_frame(&mut reader) => match message {
+                Ok(ClientMessage::Unregister) | Err(_) => break,
+                Ok(message) => message,
+            },
         };
-        if matches!(message, ClientMessage::Unregister) {
-            break;
-        }
         if let Err(error) = registry.lock().unwrap().handle(connection, message) {
             peer.send(ServerMessage::Error {
                 message: error.into(),
             });
         }
     }
+
     registry.lock().unwrap().disconnect(connection);
     writer_task.abort();
     Ok(())

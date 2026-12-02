@@ -11,6 +11,14 @@ async fn receive(stream: &mut TcpStream) -> ServerMessage {
         .unwrap()
         .unwrap()
 }
+
+async fn receive_execution_id(cli: &mut TcpStream) -> ExecutionId {
+    match receive(cli).await {
+        ServerMessage::Execute { execution_id, .. } => execution_id,
+        message => panic!("Expected Execute, got {message:?}"),
+    }
+}
+
 async fn state(stream: &mut TcpStream, id: ClientId, expected: ExecutionState) -> Terminal {
     loop {
         if let ServerMessage::Snapshot { terminals } = receive(stream).await
@@ -22,17 +30,20 @@ async fn state(stream: &mut TcpStream, id: ClientId, expected: ExecutionState) -
         }
     }
 }
+
 async fn removed(stream: &mut TcpStream, id: ClientId) {
     loop {
         if let ServerMessage::Snapshot { terminals } = receive(stream).await {
             assert!(terminals.iter().all(|t| t.connected));
-            if !terminals.iter().any(|t| t.id == id) {
-                return;
-            }
-            panic!("Disconnected execution must not be reported as completed or idle");
+            assert!(
+                terminals.iter().all(|t| t.id != id),
+                "Disconnected execution must not be reported as completed or idle"
+            );
+            return;
         }
     }
 }
+
 async fn setup() -> (Endpoint, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = Endpoint {
@@ -45,6 +56,7 @@ async fn setup() -> (Endpoint, tokio::task::JoinHandle<()>) {
     });
     (endpoint, handle)
 }
+
 async fn terminal(endpoint: &Endpoint, id: ClientId) -> TcpStream {
     connect(
         endpoint,
@@ -57,6 +69,7 @@ async fn terminal(endpoint: &Endpoint, id: ClientId) -> TcpStream {
     .await
     .unwrap()
 }
+
 #[tokio::test]
 async fn authentication_and_registration_validation() {
     let (endpoint, server) = setup().await;
@@ -101,6 +114,7 @@ async fn authentication_and_registration_validation() {
     );
     server.abort();
 }
+
 #[tokio::test]
 async fn concurrent_requests_reserve_once_and_enforce_ownership() {
     let (endpoint, server) = setup().await;
@@ -120,10 +134,7 @@ async fn concurrent_requests_reserve_once_and_enforce_ownership() {
     );
     a.unwrap();
     b.unwrap();
-    let execution_id = match receive(&mut cli).await {
-        ServerMessage::Execute { execution_id, .. } => execution_id,
-        e => panic!("{e:?}"),
-    };
+    let execution_id = receive_execution_id(&mut cli).await;
     state(&mut gui, id, ExecutionState::Starting).await;
     state(&mut other, id, ExecutionState::Starting).await;
     tokio::select! {
@@ -210,6 +221,7 @@ async fn concurrent_requests_reserve_once_and_enforce_ownership() {
     ));
     server.abort();
 }
+
 #[tokio::test]
 async fn local_commands_and_spawn_failure_share_the_lifecycle() {
     let (endpoint, server) = setup().await;
@@ -239,10 +251,7 @@ async fn local_commands_and_spawn_failure_share_the_lifecycle() {
     )
     .await
     .unwrap();
-    let execution_id = match receive(&mut cli).await {
-        ServerMessage::Execute { execution_id, .. } => execution_id,
-        e => panic!("{e:?}"),
-    };
+    let execution_id = receive_execution_id(&mut cli).await;
     state(&mut gui, id, ExecutionState::Starting).await;
     // Stop while Starting must not be overwritten by a late Started report.
     write_frame(
@@ -316,9 +325,7 @@ async fn acceptance_is_private_and_sessions_run_independently() {
                 event => panic!("Expected acceptance, got {event:?}"),
             }
         };
-        assert!(
-            matches!(receive(cli).await, ServerMessage::Execute { execution_id: eid, .. } if eid == execution_id)
-        );
+        assert_eq!(receive_execution_id(cli).await, execution_id);
         state(&mut gui, id, ExecutionState::Starting).await;
         assert!(
             matches!(receive(&mut observer).await, ServerMessage::Snapshot { .. }),

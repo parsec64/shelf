@@ -16,21 +16,6 @@ Do not modify unrelated files. Do not perform unrelated improvements while imple
 
 If additional files become necessary, explain the dependency before modifying them.
 
-## Preserve Existing Code
-
-Respect the existing codebase exactly.
-
-Format modified Rust packages using `cargo fmt -p <package>`. Do not format unrelated workspace packages.
-
-Do not change:
-
-- Existing comments.
-- Naming conventions.
-- Module organization.
-- Existing documentation.
-
-Unless the requested functionality specifically requires it.
-
 ## Comments and Blank Lines
 
 Use line comments or block comments. Do not use doc comments as ordinary code comments.

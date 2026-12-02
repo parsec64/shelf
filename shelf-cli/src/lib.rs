@@ -47,7 +47,7 @@ pub fn run(name: String) -> anyhow::Result<()> {
     }
 
     println!(
-r#"{accent}
+        r#"{accent}
      _______ ___ ___ _______ ___     _______
     |   _   |   Y   |   _   |   |   |   _   |
     |   1___|.  1   |.  1___|.  |   |.  1___|
@@ -87,38 +87,9 @@ r#"{accent}
                         "Manager sent overlapping executions"
                     );
                     awaiting_reservation = false;
-                    print!(
-                        "\r\n{}[Shelf]{} {}\r\n",
-                        color::ACCENT,
-                        color::DEFAULT,
-                        command
-                            .chars()
-                            .filter(|c| !c.is_control())
-                            .collect::<String>()
-                    );
-                    io::stdout().flush()?;
-
-                    match Execution::spawn(execution_id, &command, &cwd) {
-                        Ok(execution) => {
-                            active_execution = Some(execution);
-                            connection.send(ClientMessage::Started { execution_id })?;
-                        }
-                        Err(error) => {
-                            let error = execution_error_message(&error);
-                            eprint!(
-                                "{}Could not start command:{} {error}\r\n",
-                                color::ERROR,
-                                color::DEFAULT
-                            );
-                            connection.send(ClientMessage::Finished {
-                                outcome: Outcome {
-                                    execution_id,
-                                    exit_code: None,
-                                    error: Some(error),
-                                },
-                            })?;
-                            draw_prompt(&prefix, &line)?;
-                        }
+                    active_execution = start_execution(&connection, execution_id, &command, &cwd)?;
+                    if active_execution.is_none() {
+                        draw_prompt(&prefix, &line)?;
                     }
                 }
                 ServerMessage::Stop { execution_id } => {
@@ -139,40 +110,41 @@ r#"{accent}
             }
         }
 
-        if let Some(execution) = &mut active_execution {
-            let result = execution.poll_io();
-            if !matches!(result, Ok(None)) {
-                let execution_id = execution.id;
-                let (exit_code, error) = match result {
-                    Ok(code) => (code, None),
-                    Err(error) => (None, Some(execution_error_message(&error))),
-                };
+        if let Some(execution) = &mut active_execution
+            && let Some(result) = execution.poll_io().transpose()
+        {
+            let execution_id = execution.id;
+            let (exit_code, error) = match result {
+                Ok(code) => (Some(code), None),
+                Err(error) => (None, Some(execution_error_message(&error))),
+            };
 
-                drop(active_execution.take());
-                // Restore terminal modes even when a program failed or was stopped.
-                raw_terminal.restore();
-                raw_terminal.enable()?;
-                let status_color = if exit_code == Some(0) {
-                    color::SUCCESS
-                } else {
-                    color::ERROR
-                };
-                print!(
-                    "\x1b[0m\x1b[?25h\r\n{status_color}[exit: {}]{}\r\n",
-                    exit_code
-                        .map(|c| c.to_string())
-                        .unwrap_or_else(|| "failed".into()),
-                    color::DEFAULT
-                );
-                connection.send(ClientMessage::Finished {
-                    outcome: Outcome {
-                        execution_id,
-                        exit_code,
-                        error,
-                    },
-                })?;
-                draw_prompt(&prefix, &line)?;
-            }
+            // Dropping the child leaves its alternate screen before we redraw the prompt.
+            drop(active_execution.take());
+            // Restore terminal modes even when a program failed or was stopped.
+            raw_terminal.restore();
+            raw_terminal.enable()?;
+
+            let status_color = if exit_code == Some(0) {
+                color::SUCCESS
+            } else {
+                color::ERROR
+            };
+            print!(
+                "\x1b[0m\x1b[?25h\r\n{status_color}[exit: {}]{}\r\n",
+                exit_code
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| "failed".into()),
+                color::DEFAULT
+            );
+            connection.send(ClientMessage::Finished {
+                outcome: Outcome {
+                    execution_id,
+                    exit_code,
+                    error,
+                },
+            })?;
+            draw_prompt(&prefix, &line)?;
         }
 
         // Bound the stdin wait so manager events and child output are serviced while the user is idle.
@@ -191,84 +163,132 @@ r#"{accent}
         if poll.revents & (libc::POLLHUP | libc::POLLERR) != 0 {
             break;
         }
-        if ready > 0 && poll.revents & libc::POLLIN != 0 {
-            let mut bytes = [0u8; 4096];
-            let count = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
-            if count == 0 {
-                break;
-            }
-            if count < 0 {
-                continue;
-            }
+        if ready == 0 || poll.revents & libc::POLLIN == 0 {
+            continue;
+        }
 
-            // A running child handles its own keystrokes. The idle prompt handles line editing.
-            if let Some(execution) = &mut active_execution {
-                execution.queue_input(&bytes[..count as usize]);
-            } else if !awaiting_reservation {
-                for byte in &bytes[..count as usize] {
-                    match *byte {
-                        3 => {
-                            // Ctrl-C
-                            line.clear();
-                            print!("^C\r\n");
+        let mut bytes = [0u8; 4096];
+        let count = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
+        if count == 0 {
+            break;
+        }
+        if count < 0 {
+            continue;
+        }
+
+        let input = &bytes[..count as usize];
+
+        // A running child handles its own keystrokes. The idle prompt handles line editing.
+        if let Some(execution) = &mut active_execution {
+            execution.queue_input(input);
+            continue;
+        }
+        if awaiting_reservation {
+            continue;
+        }
+
+        for &byte in input {
+            match byte {
+                3 => {
+                    // Ctrl-C
+                    line.clear();
+                    print!("^C\r\n");
+                    draw_prompt(&prefix, &line)?;
+                }
+                4 if line.is_empty() => {
+                    // Ctrl-D
+                    quit.store(true, Ordering::SeqCst);
+                    break;
+                }
+                8 | 127 => {
+                    // Backspace or DEL
+                    backspace(
+                        &mut io::stdout().lock(),
+                        &prefix,
+                        &mut line,
+                        terminal::terminal_size(),
+                    )?;
+                }
+                b'\r' | b'\n' => {
+                    print!("\r\n");
+                    let command = String::from_utf8_lossy(&line).into_owned();
+                    line.clear();
+                    match command.trim() {
+                        // Exit the frontend itself, using the same cleanup as Ctrl-D.
+                        // Sending this to a fresh Bash would only exit that command.
+                        "exit" => {
+                            quit.store(true, Ordering::SeqCst);
+                        }
+                        "clear" => {
+                            // Erase the screen and scrollback, then home the cursor.
+                            print!("\x1b[2J\x1b[3J\x1b[H");
                             draw_prompt(&prefix, &line)?;
                         }
-                        4 if line.is_empty() => {
-                            // Ctrl-D
-                            quit.store(true, Ordering::SeqCst);
-                            break;
+                        "" => draw_prompt(&prefix, &line)?,
+                        _ => {
+                            connection.send(ClientMessage::Execute {
+                                terminal_id: client_id,
+                                command,
+                            })?;
+                            awaiting_reservation = true;
                         }
-                        8 | 127 => {
-                            // Backspace or DEL
-                            backspace(
-                                &mut io::stdout().lock(),
-                                &prefix,
-                                &mut line,
-                                terminal::terminal_size(),
-                            )?;
-                        }
-                        b'\r' | b'\n' => {
-                            print!("\r\n");
-                            let command = String::from_utf8_lossy(&line).into_owned();
-                            line.clear();
-                            // Exit the frontend itself, using the same cleanup as Ctrl-D.
-                            // Sending this to a fresh Bash would only exit that command.
-                            if command.trim() == "exit" {
-                                quit.store(true, Ordering::SeqCst);
-                                break;
-                            }
-                            if command.trim() == "clear" {
-                                // Erase the screen and scrollback, then home the cursor.
-                                print!("\x1b[2J\x1b[3J\x1b[H");
-                                draw_prompt(&prefix, &line)?;
-                                break;
-                            }
-                            if !command.trim().is_empty() {
-                                connection.send(ClientMessage::Execute {
-                                    terminal_id: client_id,
-                                    command,
-                                })?;
-                                awaiting_reservation = true;
-                            } else {
-                                draw_prompt(&prefix, &line)?;
-                            }
-                            break;
-                        }
-                        byte if byte >= 32 && line.len() < shelf_session::MAX_COMMAND => {
-                            line.push(byte);
-                            io::stdout().write_all(&[byte])?;
-                        }
-                        _ => (),
                     }
+                    break;
                 }
-                io::stdout().flush()?;
+                byte if byte >= 32 && line.len() < shelf_session::MAX_COMMAND => {
+                    line.push(byte);
+                    io::stdout().write_all(&[byte])?;
+                }
+                _ => (),
             }
         }
+        io::stdout().flush()?;
     }
 
     drop(active_execution);
     connection.send(ClientMessage::Unregister)?;
     Ok(())
+}
+
+fn start_execution(
+    connection: &SessionConnection,
+    execution_id: shelf_session::ExecutionId,
+    command: &str,
+    cwd: &std::path::Path,
+) -> anyhow::Result<Option<Execution>> {
+    print!(
+        "\r\n{}[Shelf]{} {}\r\n",
+        color::ACCENT,
+        color::DEFAULT,
+        command
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect::<String>()
+    );
+    io::stdout().flush()?;
+
+    match Execution::spawn(execution_id, command, cwd) {
+        Ok(execution) => {
+            connection.send(ClientMessage::Started { execution_id })?;
+            Ok(Some(execution))
+        }
+        Err(error) => {
+            let error = execution_error_message(&error);
+            eprint!(
+                "{}Could not start command:{} {error}\r\n",
+                color::ERROR,
+                color::DEFAULT
+            );
+            connection.send(ClientMessage::Finished {
+                outcome: Outcome {
+                    execution_id,
+                    exit_code: None,
+                    error: Some(error),
+                },
+            })?;
+            Ok(None)
+        }
+    }
 }
 
 // Execution failures are displayed in the CLI and forwarded to the manager.

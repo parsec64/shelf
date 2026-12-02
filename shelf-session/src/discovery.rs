@@ -1,4 +1,5 @@
-//! Linux user-private discovery. Never log the authentication token.
+// Linux user-private discovery. Never log the authentication token.
+
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -29,13 +30,10 @@ pub fn directory() -> anyhow::Result<PathBuf> {
     }
     Ok(PathBuf::from(env::var_os("HOME").context("HOME is not set")?).join(".shelf-terminal"))
 }
-fn check_private(path: &Path, directory: bool) -> anyhow::Result<()> {
+
+fn check_private_directory(path: &Path) -> anyhow::Result<()> {
     let meta = fs::symlink_metadata(path)?;
-    ensure!(
-        !meta.file_type().is_symlink() && meta.is_dir() == directory,
-        "Unsafe discovery path: {}",
-        path.display()
-    );
+    ensure!(meta.is_dir(), "Unsafe discovery path: {}", path.display());
     ensure!(
         meta.uid() == unsafe { libc::geteuid() } && meta.mode() & 0o077 == 0,
         "Discovery path must be owned by you and private (0700 directory / 0600 file): {}",
@@ -43,6 +41,7 @@ fn check_private(path: &Path, directory: bool) -> anyhow::Result<()> {
     );
     Ok(())
 }
+
 fn private_file(path: &Path, create: bool) -> anyhow::Result<File> {
     let file = OpenOptions::new()
         .read(true)
@@ -58,12 +57,13 @@ fn private_file(path: &Path, create: bool) -> anyhow::Result<File> {
     );
     Ok(file)
 }
+
 pub fn load() -> anyhow::Result<Endpoint> {
     load_from(&directory()?)
 }
 
 pub fn load_from(dir: &Path) -> anyhow::Result<Endpoint> {
-    check_private(dir, true)
+    check_private_directory(dir)
         .context("Start shelf-session first (private discovery directory unavailable)")?;
     let mut data = String::new();
     let path = dir.join("endpoint.json");
@@ -79,11 +79,13 @@ pub fn load_from(dir: &Path) -> anyhow::Result<Endpoint> {
     );
     Ok(endpoint)
 }
-/// Holding the lock prevents a second manager from overwriting live discovery.
+
+// Holding the lock prevents a second manager from overwriting live discovery.
 pub struct Discovery {
     dir: PathBuf,
     _lock: File,
 }
+
 impl Discovery {
     pub fn acquire() -> anyhow::Result<Self> {
         let dir = directory()?;
@@ -92,7 +94,8 @@ impl Discovery {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
             Err(e) => return Err(e.into()),
         }
-        check_private(&dir, true)?;
+        check_private_directory(&dir)?;
+
         let lock = private_file(&dir.join("manager.lock"), true)?;
         ensure!(
             unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0,
@@ -100,11 +103,14 @@ impl Discovery {
         );
         Ok(Self { dir, _lock: lock })
     }
+
     pub fn publish(&self, address: SocketAddr) -> anyhow::Result<Endpoint> {
         let endpoint = Endpoint {
             address,
             token: format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()),
         };
+
+        // Readers opening endpoint.json during publication must see a complete record.
         let temp = self.dir.join(format!("endpoint-{}.tmp", Uuid::new_v4()));
         let mut file = OpenOptions::new()
             .write(true)
@@ -113,10 +119,12 @@ impl Discovery {
             .open(&temp)?;
         file.write_all(&serde_json::to_vec(&endpoint)?)?;
         file.sync_all()?;
+
         fs::rename(temp, self.dir.join("endpoint.json"))?;
         Ok(endpoint)
     }
 }
+
 impl Drop for Discovery {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.dir.join("endpoint.json"));
@@ -131,7 +139,7 @@ mod tests {
     fn rejects_insecure_paths_and_symlinks() {
         let dir = std::env::temp_dir().join(format!("shelf-discovery-test-{}", Uuid::new_v4()));
         fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
-        assert!(check_private(&dir, true).is_ok());
+        assert!(check_private_directory(&dir).is_ok());
         let file = dir.join("endpoint");
         private_file(&file, true).unwrap();
         assert!(private_file(&file, false).is_ok());
@@ -140,9 +148,9 @@ mod tests {
         let link = dir.join("link");
         symlink(&file, &link).unwrap();
         assert!(private_file(&link, false).is_err());
-        assert!(check_private(&link, false).is_err());
+        assert!(check_private_directory(&link).is_err());
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(check_private(&dir, true).is_err());
+        assert!(check_private_directory(&dir).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 }
