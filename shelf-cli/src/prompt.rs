@@ -2,12 +2,69 @@
 
 use crate::terminal::color;
 use std::{
+    collections::VecDeque,
     env,
     io::{self, Write},
     path::PathBuf,
 };
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
+
+const PASTE_START: &[u8] = b"\x1b[200~";
+const PASTE_END: &[u8] = b"\x1b[201~";
+
+#[derive(Default)]
+pub(crate) struct PromptInput {
+    pub(crate) ready: VecDeque<u8>,
+    start_matched: usize,
+    paste: Option<Vec<u8>>,
+    after_cr: bool,
+}
+
+impl PromptInput {
+    pub(crate) fn awaiting_marker(&self) -> bool {
+        self.start_matched > 0 || self.paste.is_some()
+    }
+
+    pub(crate) fn push(&mut self, byte: u8) {
+        if let Some(paste) = &mut self.paste {
+            paste.push(byte);
+            if paste.ends_with(PASTE_END) {
+                let mut paste = self.paste.take().unwrap();
+                paste.truncate(paste.len() - PASTE_END.len());
+                for byte in paste {
+                    self.queue(byte);
+                }
+            }
+            return;
+        }
+
+        if byte == PASTE_START[self.start_matched] {
+            self.start_matched += 1;
+            if self.start_matched == PASTE_START.len() {
+                self.start_matched = 0;
+                self.paste = Some(Vec::new());
+            }
+        } else {
+            for &pending in &PASTE_START[..self.start_matched] {
+                self.queue(pending);
+            }
+            self.start_matched = 0;
+            if byte == PASTE_START[0] {
+                self.start_matched = 1;
+            } else {
+                self.queue(byte);
+            }
+        }
+    }
+
+    fn queue(&mut self, byte: u8) {
+        if !(self.after_cr && byte == b'\n') {
+            self.ready.push_back(byte);
+        }
+        self.after_cr = byte == b'\r';
+    }
+}
 
 pub(crate) fn prompt_prefix(name: &str, cwd: &std::path::Path) -> String {
     let user = env::var("USER").unwrap_or_else(|_| "user".into());

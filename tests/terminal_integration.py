@@ -237,6 +237,39 @@ def main():
             h.finished()
             assert b'\r\nDIRECT_OK\r\n' in h.output
             print('PASS direct keyboard command uses manager lifecycle', flush=True)
+            h.output = b''
+            os.write(h.master, b'echo FIRST\necho SECOND\necho PAR')
+            h.finished()
+            h.finished()
+            h.until(b'[Development] $ \x1b[39mecho PAR')
+            os.write(h.master, b'TIAL\r')
+            h.finished()
+            markers = [b'\r\nFIRST\r\n', b'\r\nSECOND\r\n', b'\r\nPARTIAL\r\n']
+            h.until(markers[-1])
+            assert all(h.output.count(marker) == 1 for marker in markers)
+            assert h.output.index(markers[0]) < h.output.index(markers[1]) < h.output.index(markers[2])
+            print('PASS unmarked multiline input preserves order and an editable trailing line', flush=True)
+
+            h.output = b''
+            os.write(h.master, b'\x1b[20')
+            time.sleep(.05)
+            os.write(h.master, b'0~echo READY; read -r answer; echo "ANSWER=$answer"\r')
+            time.sleep(.05)
+            os.write(h.master, b'\necho AFTER_READ\n\x1b[20')
+            h.drain(.1)
+            assert b'[Shelf]' not in h.output
+            os.write(h.master, b'1~')
+            h.until(b'\r\nREADY\r\n')
+            os.write(h.master, b'keyboard\r')
+            h.finished()
+            h.finished()
+            h.until(b'\r\nAFTER_READ\r\n')
+            assert h.output.count(b'\r\nANSWER=keyboard\r\n') == 1
+            assert h.output.count(b'\r\nAFTER_READ\r\n') == 1
+            before, _, h.output = h.output.partition(b'\r\nAFTER_READ\r\n')
+            assert before.count(b'[Development] $ ') == 1
+            h.until(b'[Development] $ ')
+            print('PASS split paste markers and CRLF keep queued commands separate from child stdin', flush=True)
             h.run('test -t 0 && test -t 1 && printf "TTY_READY\\n"; read -r answer; printf "ANSWER=%s\\n" "$answer"; stty size')
             h.until(b'\r\nTTY_READY\r\n')
             fcntl.ioctl(h.slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 100, 0, 0))

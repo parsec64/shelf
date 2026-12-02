@@ -92,8 +92,19 @@ impl RawTerminal {
 impl Drop for RawTerminal {
     fn drop(&mut self) {
         self.restore();
+        let _ = set_bracketed_paste(false);
         let _ = io::stdout().write_all(b"\x1b[0m\x1b[?25h\r\n");
     }
+}
+
+pub(crate) fn set_bracketed_paste(enabled: bool) -> io::Result<()> {
+    let mut output = io::stdout().lock();
+    output.write_all(if enabled {
+        b"\x1b[?2004h"
+    } else {
+        b"\x1b[?2004l"
+    })?;
+    output.flush()
 }
 
 pub(crate) fn terminal_size() -> PtySize {

@@ -8,7 +8,7 @@ mod terminal;
 use anyhow::ensure;
 use execution::Execution;
 use network::SessionConnection;
-use prompt::{backspace, draw_prompt, prompt_prefix};
+use prompt::{PromptInput, backspace, draw_prompt, prompt_prefix};
 use shelf_session::{ClientId, ClientMessage, Outcome, Role, ServerMessage};
 use std::{
     env,
@@ -67,7 +67,9 @@ pub fn run(name: String) -> anyhow::Result<()> {
     // Declared after the terminal guard so children are killed before restoration.
     let mut active_execution: Option<Execution> = None;
     let mut line = Vec::new();
+    let mut prompt_input = PromptInput::default();
     let mut awaiting_reservation = false;
+    terminal::set_bracketed_paste(true)?;
     draw_prompt(&prefix, &line)?;
 
     while !quit.load(Ordering::SeqCst) {
@@ -87,8 +89,10 @@ pub fn run(name: String) -> anyhow::Result<()> {
                         "Manager sent overlapping executions"
                     );
                     awaiting_reservation = false;
+                    terminal::set_bracketed_paste(false)?;
                     active_execution = start_execution(&connection, execution_id, &command, &cwd)?;
                     if active_execution.is_none() {
+                        terminal::set_bracketed_paste(true)?;
                         draw_prompt(&prefix, &line)?;
                     }
                 }
@@ -124,6 +128,7 @@ pub fn run(name: String) -> anyhow::Result<()> {
             // Restore terminal modes even when a program failed or was stopped.
             raw_terminal.restore();
             raw_terminal.enable()?;
+            terminal::set_bracketed_paste(true)?;
 
             let status_color = if exit_code == Some(0) {
                 color::SUCCESS
@@ -147,47 +152,57 @@ pub fn run(name: String) -> anyhow::Result<()> {
             draw_prompt(&prefix, &line)?;
         }
 
-        // Bound the stdin wait so manager events and child output are serviced while the user is idle.
-        let mut poll = libc::pollfd {
-            fd: 0,
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        let ready = unsafe { libc::poll(&mut poll, 1, 20) };
-        if ready < 0 {
-            if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+        if awaiting_reservation {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            continue;
+        }
+
+        if active_execution.is_some() || prompt_input.ready.is_empty() {
+            // Bound the stdin wait so manager events and child output are serviced while the user is idle.
+            let mut poll = libc::pollfd {
+                fd: 0,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let ready = unsafe { libc::poll(&mut poll, 1, 20) };
+            if ready < 0 {
+                if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(io::Error::last_os_error().into());
+            }
+            if poll.revents & (libc::POLLHUP | libc::POLLERR) != 0 {
+                break;
+            }
+            if ready == 0 || poll.revents & libc::POLLIN == 0 {
                 continue;
             }
-            return Err(io::Error::last_os_error().into());
+
+            let mut bytes = [0u8; 4096];
+            let count = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
+            if count == 0 {
+                break;
+            }
+            if count < 0 {
+                continue;
+            }
+
+            for (offset, &byte) in bytes[..count as usize].iter().enumerate() {
+                // A paste started at the prompt still belongs there if the dashboard starts a child.
+                if let Some(execution) = &mut active_execution
+                    && !prompt_input.awaiting_marker()
+                {
+                    execution.queue_input(&bytes[offset..count as usize]);
+                    break;
+                }
+                prompt_input.push(byte);
+            }
         }
-        if poll.revents & (libc::POLLHUP | libc::POLLERR) != 0 {
-            break;
-        }
-        if ready == 0 || poll.revents & libc::POLLIN == 0 {
+        if active_execution.is_some() {
             continue;
         }
 
-        let mut bytes = [0u8; 4096];
-        let count = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
-        if count == 0 {
-            break;
-        }
-        if count < 0 {
-            continue;
-        }
-
-        let input = &bytes[..count as usize];
-
-        // A running child handles its own keystrokes. The idle prompt handles line editing.
-        if let Some(execution) = &mut active_execution {
-            execution.queue_input(input);
-            continue;
-        }
-        if awaiting_reservation {
-            continue;
-        }
-
-        for &byte in input {
+        while let Some(byte) = prompt_input.ready.pop_front() {
             match byte {
                 3 => {
                     // Ctrl-C
